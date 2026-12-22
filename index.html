@@ -54,7 +54,6 @@ button:active{transform:scale(.94)}
 <div id="titolo"><i style="color:#f0334f">T</i><i style="color:#16a9ee">A</i><i style="color:#35c04a">N</i><i style="color:#ffc800">G</i><i style="color:#ff5fa8">R</i><i style="color:#8f4fe0">A</i><i style="color:#ff7a14">M</i><br><span>la geometria magica</span></div>
 <div id="tools" hidden>
  <button id="flip" class="round" style="background:#1fa8e0"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4v16H1zM15 4l8 16h-8z" opacity=".95"/><path d="M11.2 2h1.6v20h-1.6z"/></svg></button>
- <button id="again" class="round" style="background:#ff7a1a"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M19 12a7 7 0 1 1-2.5-5.4"/><path d="M17 2v5h-5"/></svg></button>
  <button id="music" class="round" style="background:#ff5fa2"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8.5q3 3.5 0 7M18.5 5.5q5.5 6.500 0 13" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path id="off" d="M2 2l20 20" stroke="#c00" stroke-width="3" style="display:none"/></svg></button>
  <button id="help" class="round" style="background:#ffc400"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"><path d="M8 8a4 4 0 1 1 6 3.5q-2 1.2-2 3.5"/><path d="M12 21v.1"/></svg></button>
 </div>
@@ -636,7 +635,6 @@ function togliAiuto(){if(hintM){root.remove(hintM);hintM=null}kids.forEach(k=>k.
 function aiutoVisivo(){togliAiuto();const s=prossimo();hintM=flat(s.v,PIECES[s.i][1],.7,.05);hintT=performance.now()}
 $('help').onclick=()=>{if(busy)return;aiutoVisivo();const k=kids[prossimo().i];if(daRibaltare(k)){sel=k;chiediRibalta()}else say('guida2_c')};
 $('flip').onclick=()=>{if(busy||!sel||sel.done)return;const k=sel,sg=k.flip?-1:1;k.flip=!k.flip;if(k.kind==='parallelo'){$('hand').style.display='none';$('flip').getAnimations().forEach(a=>a.cancel());if(voce&&voce.src.includes('devi_ribaltare')){voce.pause();finish()}}tween(300,q=>{k.m.position.y=(k.done?0:k.y||0)+Math.sin(q*Math.PI)*1.2;k.m.scale.x=k.s*sg*Math.cos(q*Math.PI);if(q===1)applyK(k)});if(vicino(k)&&!tryFit(k))attendiGira()};
-$('again').onclick=()=>livello(fig);
 $('music').onclick=()=>{muto=!muto;if(voce)voce.muted=muto;$('off').style.display=muto?'inline':'none'};
 /* ?figura=N: per l'adulta che prova il gioco, dopo il tasto verde va dritto alla figura N (senza presentazione, leggenda e tutorial) */
 const SALTO=(()=>{const n=+new URLSearchParams(location.search).get('figura');return n>=1&&n<=CAMMINO.length?n-1:-1})();
