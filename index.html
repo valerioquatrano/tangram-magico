@@ -584,7 +584,7 @@ R.domElement.addEventListener('pointermove',e=>{if(!drag){hit(e);const o=!busy&&
 R.domElement.addEventListener('pointerup',()=>{if(!drag)return;const {k,moved,eraPosato}=drag;drag=null;k.y=0;
  if(!moved){if(!eraPosato)ruota(k);return}
  drop(k)});
-function ruota(k){k.rot=(k.rot+1)%8;const a=k.m.rotation.y;tween(180,q=>{k.m.rotation.y=a-q*Math.PI/4;k.m.position.y=(k.done?0:k.y||0)+Math.sin(q*Math.PI)*.2;if(q===1)applyK(k)});if(vicino(k)&&!tryFit(k))attendiGira()}
+function ruota(k){k.rot=(k.rot+1)%8;const a=k.m.rotation.y;tween(180,q=>{k.m.rotation.y=a-q*Math.PI/4;k.m.position.y=(k.done?0:k.y||0)+Math.sin(q*Math.PI)*.2;if(q===1)applyK(k)});if(vicino(k)?!tryFit(k):daRibaltare(k)&&sulPosto(k))attendiGira()}
 /* il pezzo vale solo nel SUO posto: ogni angolo deve cadere su un angolo diverso della sagoma (posizione, giro e lato giusti) */
 const SNAP=.6,VICINO=.95;/* scatta solo se il centro è a meno di SNAP dal centro del posto; fino a VICINO resta dov'è; oltre è posto sbagliato */
 const mediaV=v=>v.reduce((m,p)=>[m[0]+p[0]/v.length,m[1]+p[1]/v.length],[0,0]);
@@ -600,7 +600,7 @@ async function respingi(k,voce){const e=epoch;clearTimeout(tGira);k.out=true;k.s
  k.s=k.small;[k.x,k.z]=k.home;k.out=false;applyK(k);mark()}
 /* il pezzo giusto scatta solo se posizione (ampia), giro e lato sono giusti: lo sistema il bambino */
 let tGira=0;
-function attendiGira(){clearTimeout(tGira);const e=epoch;tGira=setTimeout(()=>{if(e!==epoch||busy||talking||drag)return;const pk=kids[prossimo().i];if(!pk)return;if(daRibaltare(pk)&&sulPosto(pk))return;if(!vicino(pk))return;aiutoVisivo();say('gira_c')},7000)}
+function attendiGira(){clearTimeout(tGira);const e=epoch;tGira=setTimeout(()=>{if(e!==epoch||busy||talking||drag)return;const pk=kids[prossimo().i];if(!pk)return;if(daRibaltare(pk)&&sulPosto(pk)){correggiRibalta(pk);return}if(!vicino(pk))return;aiutoVisivo();say('gira_c')},7000)}
 /* solo il parallelogramma ha un rovescio: va ribaltato se con nessun giro combacia con la sagoma */
 function daRibaltare(k){const s=order.find(q=>q.i===k.i);if(!s||k.kind!=='parallelo'||k.done)return false;const m=mediaV(s.v),sag=s.v.map(p=>[p[0]-m[0],p[1]-m[1]]);
  return ![0,1,2,3,4,5,6,7].some(rot=>uguali(worldV({...k,x:0,z:0,s:1,rot}),sag))}
@@ -608,6 +608,7 @@ const LARGO=1.5;/* specchiato il bambino non riesce a centrarlo bene: tolleranza
 const sulPosto=k=>{const c=centro(order.find(q=>q.i===k.i).v);return Math.hypot(k.x-c[0],k.z-c[1])<LARGO};
 let tMano=0;
 function chiediRibalta(){lampeggiaRibalta();say('devi_ribaltare_c')}
+function correggiRibalta(k){sel=k;lampeggiaRibalta();say('devi_ribaltare_f')}
 function lampeggiaRibalta(){const f=$('flip');f.animate([{transform:'scale(1)',boxShadow:'0 0 0 0 #ffd84a'},{transform:'scale(1.3)',boxShadow:'0 0 0 2vh #ffd84a'},{transform:'scale(1)',boxShadow:'0 0 0 0 #ffd84a'}],{duration:800,iterations:6});
  const r=f.getBoundingClientRect(),h=$('hand');h.style.display='block';h.style.left=r.left+r.width/2+'px';h.style.top=r.top+r.height/2+'px';clearTimeout(tMano);tMano=setTimeout(()=>h.style.display='none',4800)}
 function vicino(k){const s=order.find(q=>q.i===k.i);if(!s||s!==prossimo()||k.done)return false;const c=centro(s.v),d=Math.hypot(k.x-c[0],k.z-c[1]);if(d>=VICINO)return false;if(k.kind==='parallelo'&&d<.75)return true;/* deve essere più vicino al proprio posto che a quello di qualunque altro pezzo (anche congruente) */return order.every(q=>{if(q===s)return true;const e=centro(q.v);return Math.hypot(k.x-e[0],k.z-e[1])>d})}
@@ -621,8 +622,8 @@ function drop(k,muto){const slot=order.find(s=>s.i===k.i),pr=prossimo(),
   perche=m=>console.log('[tangram] '+m,{pezzo:k.i,brilla:pr.i,x:+k.x.toFixed(2),z:+k.z.toFixed(2),rot:k.rot,flip:k.flip});
  if(!slot||slot!==pr){if(Math.hypot(k.x-AX,k.z-CZ)>=4.6){k.s=k.small;applyK(k);return}perche('pezzo respinto: non è il pezzo che brilla');if(!muto)respingi(k);else{k.s=k.small;applyK(k)}return}
  if(Math.hypot(k.x-AX,k.z-CZ)>=4.6){k.s=k.small;applyK(k);return}
- /* parallelogramma da ribaltare: sul suo posto resta lì in silenzio; di ribaltarlo lo dice solo il tasto aiuto */
- if(daRibaltare(k)){if(sulPosto(k)){perche('parallelogramma da ribaltare');k.s=1;k.y=.3;applyK(k);sel=k;return}}
+ /* parallelogramma da ribaltare lasciato sul suo posto: la voce femminile dice che ha sbagliato e come fare (Valerio 22/12/2026) */
+ if(daRibaltare(k)){if(sulPosto(k)){perche('parallelogramma da ribaltare');k.s=1;k.y=.3;applyK(k);correggiRibalta(k);attendiGira();return}}
  if(!vicino(k)){perche('pezzo giusto nel posto sbagliato (oltre '+VICINO+' dal suo centro)');if(muto){k.s=k.small;applyK(k)}else respingi(k,'postosbagliato_c');return}
  k.s=1;k.y=.3;applyK(k);
  if(!tryFit(k,muto)){perche('pezzo giusto vicino ma non ancora a posto (giro/lato/posizione): lo sistema il bambino');attendiGira()}}
