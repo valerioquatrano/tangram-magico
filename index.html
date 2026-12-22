@@ -290,7 +290,7 @@ function creaLeggenda({PIECES,FIG,solido,tween,wait,say}){
  const muovi=(posti,ms)=>Promise.all(pezzi.map((p,i)=>{const b=posti[i],a=p.m.position.clone(),r=p.m.rotation.y,s=Math.abs(p.m.scale.x),fx=Math.sign(p.m.scale.x)||1;
   let d=(b.ry-r)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;
   return tween(ms+i*60,q=>{const e=smooth(q),k=s+(b.u-s)*e,f=q<.5?fx:b.f;p.m.position.set(a.x+(b.x-a.x)*e,a.y+(b.y-a.y)*e,.6+Math.sin(Math.PI*q)*(.5+i*.08));p.m.rotation.set(Math.PI/2,r+d*e,0);p.m.scale.set(f*k,k*.8,k)})}));
- async function congedo(vivo){reset();mostraCinesi(false);tempio.visible=monti.visible=false;nonno.g.visible=true;tinta(1);
+ async function congedo(vivo,salutato){reset();mostraCinesi(false);tempio.visible=monti.visible=false;nonno.g.visible=true;tinta(1);
   cp.set(.5,2.4,18.9);cl.set(.5,2.05,0);
   pezzi.forEach((p,i)=>{const b=inQuadrato(p);scene.add(p.m);p.m.position.set(b.x,b.y,.6);p.m.rotation.set(Math.PI/2,b.ry,0);p.m.scale.set(.01*b.f,.008,.01)});
   await muovi(pezzi.map(inQuadrato),900);if(!vivo())return;
@@ -306,7 +306,7 @@ function creaLeggenda({PIECES,FIG,solido,tween,wait,say}){
   await anima(E,'su',1,500);await wait(1400);if(!vivo())return;await anima(E,'su',0,500);await v;E.parla=0;if(!vivo())return;
   /* saluto giapponese: mani giunte, leggero inchino mentre dice "sayonara", poi torna dritto */
   anima(E,'mani',1,700);await wait(450);if(!vivo())return;
-  v=say('fine4_t');E.parla=1;await anima(E,'inchino',1,800);await v;E.parla=0;await wait(700);if(!vivo())return;
+  v=say('fine4_t');E.parla=1;await anima(E,'inchino',1,800);await v;E.parla=0;if(!vivo())return;if(salutato)salutato();await wait(700);if(!vivo())return;
   await anima(E,'inchino',0,900);if(!vivo())return;await wait(600);await anima(E,'mani',0,600);await wait(600)}
  /* ---------- presentazione: il quadrato di sette pezzi e tre figure che si muovono come nella scena di Einstein ---------- */
  const DX=-1.2,spo=b=>({...b,x:b.x+DX});
@@ -518,7 +518,11 @@ async function storia(){clear();$('titolo').hidden=true;const e=epoch;mode='stor
 async function scienziato(){clear();const e=epoch;mode='storia';scena='einstein';$('salta').hidden=false;
  await leggenda.einstein(()=>e===epoch);if(e===epoch)percorso(0)}
 async function congedo(){clear();const e=epoch;mode='storia';scena='congedo';drag=null;busy=true;$('cammino').hidden=true;$('tools').hidden=true;$('salta').hidden=false;
- await leggenda.congedo(()=>e===epoch);if(e===epoch){finito();copertina()}}
+ await leggenda.congedo(()=>e===epoch,premiaSubito);if(e===epoch){finito();copertina()}}
+/* il badge arriva appena finisce «sayonara», senza aspettare il menu (Valerio 22/12/2026) */
+function premiaSubito(){finito();const dai=()=>{const b=(window.BADGE||[]).find(x=>x[0]==='tangram');if(b&&window.PREMIAZIONE)window.PREMIAZIONE(b,'/giochi-junior/')};
+ if(window.BADGE)return dai();const s=document.createElement('script');s.src='/giochi-junior/badge.js';s.onload=dai;document.head.appendChild(s)}
+let premiato=false;
 function copertina(){clear();mode='intro';attesa=true;$('titolo').hidden=false;$('salta').hidden=true;$('cammino').hidden=true;$('start').hidden=false;const e=epoch;leggenda.intro(()=>e===epoch);pagina=0;posto=0;tutorialFatto=false;fatte.clear()}
 /* ---------- percorso guidato: le dieci figure una dopo l'altra (prima pagina, poi seconda), senza scelta libera ---------- */
 const fatte=new Set();let guardaDetto=false;
@@ -527,7 +531,7 @@ const CAMMINO=[...PAGINE[0],...PAGINE[1]];let pagina=0,posto=0;
 /* striscia solo di immagini: le figure fatte hanno la spunta, quella di adesso è cerchiata, non si tocca */
 function segniCammino(){const d=$('cammino');d.hidden=false;d.textContent='';
  CAMMINO.forEach((k,i)=>{const t=document.createElement('div');t.className='tappa'+(fatte.has(k)?' fatta':i===posto?' ora':'');t.innerHTML=icon(FIG[k].map(s=>s.v),FIG[k].map(s=>PIECES[s.i][1]))+(fatte.has(k)?SPUNTA:'');d.appendChild(t)})}
-function percorso(i){posto=i;localStorage.setItem('tangram-liv',i);pagina=i>=PAGINE[0].length?1:0;livello(CAMMINO[i])}
+function percorso(i){premiato=false;posto=i;localStorage.setItem('tangram-liv',i);pagina=i>=PAGINE[0].length?1:0;livello(CAMMINO[i])}
 function avanti(){if(posto+1<CAMMINO.length)percorso(posto+1);else{localStorage.setItem('tangram-liv',CAMMINO.length);congedo()}}
 function finito(){localStorage.removeItem('tangram-liv');localStorage.setItem('tangram-finita','1')}
 function apri(m){clear();mode=m;$('salta').hidden=true;$('tools').hidden=false}
@@ -645,7 +649,7 @@ $('start').querySelector('button').onclick=()=>{$('start').hidden=true;musica();
 $('salta').onclick=()=>scena==='leggenda'?scienziato():scena==='einstein'?percorso(0):(finito(),copertina());
 
 /* consegna del badge: i sette pezzi volano attorno al disegno; un tocco porta al video di Einstein */
-window.PREMIAZIONE=(b,base)=>{if($('premio'))return true;const d=document.createElement('div');d.id='premio';d.setAttribute('role','dialog');
+window.PREMIAZIONE=(b,base)=>{if(premiato||$('premio'))return true;premiato=true;const d=document.createElement('div');d.id='premio';d.setAttribute('role','dialog');
  d.innerHTML=PIECES.map(([,c,v],i)=>`<i style="--a:${i*360/7}deg;--t:${i*.09}s">${icon([v],[c])}</i>`).join('')+'<button type="button" aria-label="Avanti"><span>Hai vinto il badge:</span><b></b>'+b[2]+'<em></em></button>';
  d.querySelector('b').textContent=b[1];
  d.querySelector('em').innerHTML='<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M7 4l14 8-14 8z"/></svg>';
