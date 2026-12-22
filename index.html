@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><script src="/giochi-junior/ej.js"></script>
+<title>Tangram, la geometria magica</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#fff;user-select:none}
+canvas{display:block}
+button{border:0;padding:0;cursor:pointer;background:none;transition:transform .15s}
+button:hover{transform:scale(1.09)}
+button:active{transform:scale(.94)}
+.round{width:11vh;height:11vh;border-radius:50%;box-shadow:inset 0 -.9vh 1.2vh rgba(0,0,0,.18),inset 0 .9vh 1.2vh rgba(255,255,255,.55),0 1vh 1.8vh rgba(0,0,0,.18)}
+.round svg{width:60%;height:60%;margin:20%;display:block}
+#tools{position:fixed;right:2vh;bottom:2vh;display:flex;gap:2vh}
+#strip{position:fixed;left:0;right:0;top:2vh;display:flex;justify-content:center;gap:1.2vh;pointer-events:none}
+.step{border-radius:3vh;background:#fff;box-shadow:0 .6vh 1.8vh rgba(0,0,0,.13);border:.6vh solid #fff;position:relative;box-sizing:content-box}
+.step svg{display:block;width:100%;height:100%}
+@media (max-aspect-ratio:7/4){#tools{width:24vh;flex-wrap:wrap}#strip{left:28vh}}
+.step.now{border-color:#ffc400;animation:hop .5s infinite alternate}
+.step.done{border-color:#3cc04a;background:#eefbef}
+@keyframes hop{to{transform:translateY(1vh)}}
+#start{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5vh;box-sizing:border-box}
+#start button{width:22vh;height:22vh;background:#3cc04a}
+#salta{position:fixed;right:2vh;bottom:2vh}
+@keyframes invita{to{transform:scale(1.07);box-shadow:0 0 0 1.2vh #ffd84a}}
+/* percorso: le dieci figure, solo immagini; la spunta verde dice quali sono fatte */
+#cammino{position:fixed;right:2vh;top:2vh;display:grid;grid-template-rows:repeat(5,6.4vh);grid-auto-flow:column;gap:1vh;pointer-events:none}
+#cammino .tappa{position:relative;width:6.4vh;height:6.4vh;border-radius:1.6vh;background:#fff;box-shadow:0 .4vh 1vh rgba(0,0,0,.13);opacity:.55}
+#cammino .tappa svg{width:84%;height:84%;margin:8%;display:block}
+#cammino .tappa.ora{opacity:1;box-shadow:0 0 0 .5vh #ffc400}
+#cammino .tappa.fatta{opacity:1}
+#cammino .spunta{position:absolute;right:-.8vh;top:-.8vh;width:3.4vh;height:3.4vh}
+#titolo{position:fixed;left:0;right:0;top:2vh;text-align:center;font:900 13vh/1 'Trebuchet MS',Arial Rounded MT Bold,sans-serif;letter-spacing:.6vh;pointer-events:none}
+#titolo i{font-style:normal;display:inline-block;-webkit-text-stroke:1vh #fff;paint-order:stroke fill;text-shadow:0 1vh 0 rgba(0,0,0,.12);transform:rotate(-3deg)}
+#titolo i:nth-child(even){transform:translateY(.8vh) rotate(3deg)}
+#titolo span{display:block;font-size:4.6vh;letter-spacing:.5vh;margin-top:1.4vh;color:#3b46c4;font-weight:800;text-shadow:0 .6vh 0 #fff}
+#hand{position:fixed;width:9vh;pointer-events:none;display:none;z-index:5;filter:drop-shadow(0 .6vh .6vh rgba(0,0,0,.3))}
+[hidden]{display:none!important}
+#premio{position:fixed;inset:0;z-index:2147483600;background:rgba(238,248,255,.96);display:flex;align-items:center;justify-content:center;font-family:'Trebuchet MS',sans-serif}
+#premio i{position:absolute;left:50%;top:50%;width:11vh;height:11vh;margin:-5.5vh;animation:vola .9s var(--t) both}
+#premio i svg{width:100%;height:100%}
+@keyframes vola{from{transform:rotate(var(--a)) translateY(0) scale(.2)}to{transform:rotate(var(--a)) translateY(-43vh) rotate(200deg)}}
+#premio button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2vh;background:#fff;border-radius:5vh;padding:3vh 5vh;box-shadow:0 1.5vh 4vh rgba(0,0,0,.18)}
+#premio button span{font-size:4vh;font-weight:800;color:#3b46c4}
+#premio button b{font-size:5.5vh;color:#f0334f}
+#premio button svg.competenza{width:min(70vh,70vw);height:auto;aspect-ratio:148/96;border-radius:3vh}
+#premio em{width:13vh;height:13vh;border-radius:50%;background:#3cc04a;display:flex;align-items:center;justify-content:center;animation:invita .7s infinite alternate}
+#premio em svg{width:55%;height:55%}
+</style>
+</head>
+<body>
+<div id="strip"></div>
+<div id="cammino" aria-label="avanzamento: figure fatte e da fare" hidden></div>
+<div id="titolo"><i style="color:#f0334f">T</i><i style="color:#16a9ee">A</i><i style="color:#35c04a">N</i><i style="color:#ffc800">G</i><i style="color:#ff5fa8">R</i><i style="color:#8f4fe0">A</i><i style="color:#ff7a14">M</i><br><span>la geometria magica</span></div>
+<div id="tools" hidden>
+ <button id="flip" class="round" style="background:#1fa8e0"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4v16H1zM15 4l8 16h-8z" opacity=".95"/><path d="M11.2 2h1.6v20h-1.6z"/></svg></button>
+ <button id="again" class="round" style="background:#ff7a1a"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M19 12a7 7 0 1 1-2.5-5.4"/><path d="M17 2v5h-5"/></svg></button>
+ <button id="music" class="round" style="background:#ff5fa2"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8.5q3 3.5 0 7M18.5 5.5q5.5 6.500 0 13" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path id="off" d="M2 2l20 20" stroke="#c00" stroke-width="3" style="display:none"/></svg></button>
+ <button id="help" class="round" style="background:#ffc400"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"><path d="M8 8a4 4 0 1 1 6 3.5q-2 1.2-2 3.5"/><path d="M12 21v.1"/></svg></button>
+</div>
+<svg id="hand" viewBox="0 0 24 24" fill="#fff" stroke="#333" stroke-width="1.3" stroke-linejoin="round"><path d="M3 2l0 17 4.5-4 3 7 3.5-1.5-3-7 6-.5z"/></svg>
+<button id="salta" class="round" style="background:#8e52d9" hidden><svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><path d="M3 5l8 7-8 7zM12 5l8 7-8 7z"/><path d="M21 5v14"/></svg></button>
+<div id="start"><button class="round"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4l14 8-14 8z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></button></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+/* ========== il mondo di giocattolo: persone e giardino ========== */
+const M=(()=>{
+/* Il mondo di giocattolo: materiali, persone e giardino cinese (usati dal gioco e dalla leggenda) */
+
+const cache=new Map();
+/* palette Pocoyo: pochi colori primari saturi e piatti; i vecchi colori pastello vengono sostituiti qui, in un posto solo */
+const PAL={'#9a6448':'#b0713f','#ffc4d6':'#ff8fba','#ffb1c9':'#ff74a8','#ffd3e0':'#ffa6c9','#ffabc4':'#ff86b4','#8cbf5a':'#3dc05a','#74ab4c':'#2fae4b','#5e9040':'#249a3f','#93c95f':'#3dc05a','#6fa948':'#2fae4b',
+ '#cdbfae':'#f3ead6','#f7e6c8':'#fff4d6','#c4443a':'#f0333d','#8a3b23':'#c8452a','#3f8f8a':'#1f9cf0','#f2c14e':'#ffc81f','#a5322c':'#d42a33','#7a2f22':'#b73a2b','#d9ccbc':'#f0e6d2','#ff6a45':'#ff7a1a',
+ '#d6c9ae':'#ffe9b0','#8fd3e0':'#3fb8f5','#a9e0ea':'#7fd2fb','#bcb6ab':'#e6e1d8','#a9a397':'#d6d0c4','#5fae57':'#3dc05a','#ff9ec0':'#ff6fa8','#8cc56b':'#4cc65a','#a5d37f':'#6bd86a','#76b35c':'#35b04a','#dcd3c1':'#f3ecdc',
+ '#f2932e':'#ff8a1a','#b9542a':'#e0551c','#4f8fd6':'#1f80ff','#2f5f9e':'#1560d6','#e86f8a':'#ff4f8a','#b8456b':'#d92d6a','#7fbf6a':'#38c24a','#4f7f45':'#25903a','#b58ad9':'#9b5cf2','#6d4f9e':'#6b3fc4','#ffd166':'#ffd21f','#c98a2e':'#f09a1a','#6fc7c4':'#18c0c8','#2f7f86':'#0f8e9a','#efe4cd':'#fff1c9','#ffb3cb':'#ff8fba','#ffd0de':'#ffa6c9'};
+const pal=c=>PAL[c]||c;
+const soft=c=>{if(!cache.has(c)){const k=pal(c);cache.set(c,new THREE.MeshPhysicalMaterial({color:k,roughness:.8,clearcoat:.1,clearcoatRoughness:.6,emissive:k,emissiveIntensity:.13}))}return cache.get(c)};
+function part(parent,g,color,p=[0,0,0],s=[1,1,1],r=[0,0,0]){const m=new THREE.Mesh(g,soft(color));m.position.set(...p);m.scale.set(...s);m.rotation.set(...r);m.castShadow=true;parent.add(m);return m}
+const ball=r=>new THREE.SphereGeometry(r,32,22),caps=(r,l)=>new THREE.CapsuleGeometry(r,l,10,24),cone=(r,l,n=28)=>new THREE.ConeGeometry(r,l,n),
+ cyl=(a,b,h,n=28)=>new THREE.CylinderGeometry(a,b,h,n),box=(a,b,c)=>new THREE.BoxGeometry(a,b,c);
+const piatto=(parent,g,color,x,y,z,sx=1,sz=1,r=0)=>{const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:pal(color)}));m.rotation.set(-Math.PI/2,0,r);m.position.set(x,y,z);m.scale.set(sx,sz,1);parent.add(m);return m};
+const gruppo=(parent,x=0,y=0,z=0,s=1)=>{const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);parent.add(g);return g};
+
+/* ---------- persone: bambini, monaco, imperatore ---------- */
+function persona(o){const {shirt,pants,skin,hair,girl,robe,monk,king,old,saggio}=o;
+ const g=new THREE.Group(),head=new THREE.Group(),armL=new THREE.Group(),armR=new THREE.Group(),legL=new THREE.Group(),legR=new THREE.Group(),eyes=[];
+ for(const [l,s] of [[legL,-1],[legR,1]]){l.position.set(s*.2,.8,0);g.add(l);
+  part(l,caps(.15,.5),robe||(girl?skin:pants),[0,-.38,0]);part(l,ball(.2),robe?'#3b2a22':girl?'#e8344e':'#2f62d9',[0,-.72,.1],[1,.62,1.45])}
+ if(robe){part(g,cyl(.34,.66,1.12),robe,[0,.73,0]);part(g,cyl(.665,.665,.07),pants,[0,.2,0]);part(g,cyl(.4,.42,.16),pants,[0,1.02,0],[1,1,.9])}
+ else if(girl)part(g,cyl(.27,.6,.6,32),pants,[0,.86,0]);else part(g,caps(.37,.1),pants,[0,.78,0],[1,.8,.85]);
+ part(g,caps(.34,.3),shirt,[0,1.2,0],[1,1,.85]);part(g,caps(.12,.1),skin,[0,1.62,0]);
+ if(monk)part(g,new THREE.TorusGeometry(.3,.055,10,36),'#8a3b23',[0,1.42,.08],[1,1.25,1],[1.2,0,0]);
+ for(const [a,s] of [[armL,-1],[armR,1]]){a.position.set(s*.34,1.42,0);part(a,caps(robe?.15:.11,.22),shirt,[s*.09,-.14,0],[1,1,1],[0,0,s*.42]);part(a,caps(.085,.28),skin,[s*.22,-.43,0],[1,1,1],[0,0,s*.28]);if(robe)part(a,cyl(.09,.19,.3),shirt,[s*.19,-.35,0],[1,1,1],[0,0,s*.34]);part(a,ball(.12),skin,[s*.29,-.66,0]);g.add(a)}
+ head.position.set(0,2.22,.02);g.add(head);
+ part(head,ball(.64),skin,[0,0,0],[1,.98,.95]);
+ for(const s of [-1,1]){part(head,ball(.13),skin,[s*.64,-.04,0],[.7,1,.7]);
+  const e=new THREE.Group();e.position.set(s*.22,.02,.57);head.add(e);eyes.push(e);
+  part(e,ball(.115),old?'#f3ede4':'#ffffff',[0,0,0],[1,1.15,.5]);part(e,ball(.068),'#3a2317',[0,0,.05],[1,1.15,.6]);part(e,ball(.024),'#ffffff',[.022,.035,.095]);
+  if(old){e.scale.setScalar(.82);part(e,ball(.135),skin,[0,.085,.03],[1.05,.55,.62]);}
+  if(old){part(head,caps(.05,.2),hair,[s*.24,.26,.545],[1,1,.8],[0,0,Math.PI/2-s*.18]);part(head,ball(.075),hair,[s*.4,.21,.5],[1.2,.9,.8]);part(head,ball(.07),hair,[s*.1,.27,.56],[1.1,.9,.8]);part(head,ball(.06),hair,[s*.3,.31,.52],[1,.9,.8])}
+  else part(head,caps(.022,.14),monk?'#d8d3cc':hair,[s*.23,.22,.58],[1,1,1],[0,0,Math.PI/2+s*.1]);
+  if(old)part(head,ball(.14),'#f2b19c',[s*.36,-.18,.47],[1,1,.35],[0,s*.5,0]);else part(head,ball(.09),'#ff9a9a',[s*.37,-.2,.5],[1,.7,.35])}
+ part(head,ball(old?.135:.065),old?'#f0b4a0':skin,[0,old?-.09:-.12,old?.6:.62],old?[1.05,1.05,1]:[1,1,1]);
+ const sorriso=part(head,new THREE.TorusGeometry(.15,.035,10,28,Math.PI),'#c83b4a',[0,-.22,.575],[1,1,1],[0,0,Math.PI]);
+ /* monaco e giovane: bocca che si apre quando parlano */
+ let bocca=null;if(robe){bocca=new THREE.Group();bocca.position.set(0,-.33,.535);head.add(bocca);part(bocca,ball(.13),'#5a1620',[0,0,0],[1.3,1,.5]);part(bocca,ball(.075),'#ff7a8a',[0,-.055,.045],[1.3,.6,.5]);bocca.visible=false}
+ if(!monk&&!old)part(head,new THREE.SphereGeometry(.68,40,24,0,Math.PI*2,0,1.2),hair,[0,.01,-.03],[1.02,1,1],[-.5,0,0]);
+ if(monk)for(const s of [-1,1])part(head,caps(.05,.2),'#e6e1da',[s*.12,-.2,.6],[1,1,.7],[0,0,s*1.15]);
+ if(king){part(head,cyl(.34,.38,.3),'#2b2233',[0,.68,-.02]);part(head,box(.95,.08,.62),'#2b2233',[0,.87,-.02]);part(head,cyl(.39,.39,.07),'#ffc400',[0,.57,-.02]);part(head,ball(.1),'#e8344e',[0,.98,-.02]);
+  for(const s of [-1,1])for(let i=0;i<3;i++)part(head,ball(.045),i%2?'#e8344e':'#ffc400',[s*.45,.76-i*.11,.27])}
+ else if(girl)for(const s of [-1,1]){part(head,ball(.27),hair,[s*.76,-.08,-.1],[1,1.35,1]);part(head,new THREE.TorusGeometry(.12,.055,10,24),'#ffc400',[s*.66,.14,-.05],[1,1,1],[0,Math.PI/2,0])}
+ else if(!monk&&!old&&!saggio)for(const [a,b,c] of [[-.4,.5,.22],[-.14,.6,.3],[.14,.6,.3],[.4,.5,.22],[-.54,.3,0],[.54,.3,0],[0,.7,0],[-.3,.62,-.12],[.3,.62,-.12]])part(head,ball(.2),hair,[a,b,c]);
+ if(old){/* rughe: segmenti sottili appoggiati alla pelle, orientati lungo la superficie */
+  const zs=(x,y)=>.95*Math.sqrt(Math.max(0,.4096-x*x-(y/.98)**2));
+  const ruga=(x,y,len,dx,dy,w=.011,col='#d9ab8e')=>{const z=zs(x,y),nx=x,ny=y/.9604,nz=z/.9025,m=part(head,caps(w,len),col,[x,y,z]);m.scale.set(1,1,.5);m.rotation.set(-Math.atan2(ny,Math.hypot(nx,nz)),Math.atan2(nx,nz),Math.atan2(-dx,dy),'YXZ')};
+  /* pelle liscia: l'età la dicono le forme (capelli, baffi, naso, palpebre), niente segni scuri; solo due pieghe quasi invisibili */
+  for(const y of [.42])ruga(0,y,.3,1,0);}
+ return {g,head,armL,armR,legL,legR,eyes,girl,sorriso,bocca}}
+
+/* ---------- giardino ---------- */
+function ciliegio(p,x,y,z,s=1){const g=gruppo(p,x,y,z,s);
+ part(g,cyl(.16,.3,1.7),'#9a6448',[0,.85,0]);part(g,caps(.1,.7),'#9a6448',[.32,1.6,0],[1,1,1],[0,0,-.7]);
+ for(const [a,b,c,r,col] of [[0,2.35,0,.85,'#ffc4d6'],[-.75,1.95,.1,.6,'#ffb1c9'],[.8,2.05,.05,.65,'#ffd3e0'],[.3,2.85,-.2,.55,'#ffb1c9'],[-.4,2.8,0,.45,'#ffd3e0']])part(g,ball(r),col,[a,b,c]);
+ return g}
+function bambu(p,x,y,z,s=1){const g=gruppo(p,x,y,z,s),canne=[];
+ [[0,3.4,0],[.45,2.6,.25],[-.4,2.9,.15],[.15,2.1,.5]].forEach(([a,h,c],i)=>{const k=gruppo(g,a,0,c);canne.push(k);
+  for(let j=0;j<4;j++){part(k,cyl(.085,.095,h/4-.04,14),i%2?'#8cbf5a':'#74ab4c',[0,h/4*(j+.5),0]);part(k,cyl(.11,.11,.05,14),'#5e9040',[0,h/4*(j+1),0])}
+  for(let j=0;j<5;j++){const d=(j%2?1:-1);part(k,ball(.14),j%2?'#93c95f':'#6fa948',[d*.32,h*(.55+j*.11),.05],[2.3,.35,.8],[0,0,d*.45])}});
+ g.userData.canne=canne;return g}
+function pagoda(p,x,y,z,s=1){const g=gruppo(p,x,y,z,s);let h=0;
+ part(g,cyl(1.55,1.7,.35,8),'#cdbfae',[0,.17,0]);h=.35;
+ [1.15,.95,.77,.6].forEach((w,i)=>{part(g,box(w*1.45,.75,w*1.45),'#f7e6c8',[0,h+.37,0]);
+  for(const a of [-1,1])part(g,box(.1,.75,.1),'#c4443a',[a*w*.72,h+.37,w*.72]);
+  part(g,box(w*.34,.46,.06),'#8a3b23',[0,h+.25,w*.73]);h+=.75;
+  part(g,cone(w*1.62,.55,4),'#3f8f8a',[0,h+.22,0],[1,1,1],[0,Math.PI/4,0]);
+  for(const a of [-1,1])for(const b of [-1,1])part(g,ball(.09),'#f2c14e',[a*w*1.13,h+.04,b*w*1.13]);h+=.34});
+ part(g,cyl(.04,.07,.8,10),'#f2c14e',[0,h+.45,0]);part(g,ball(.17),'#f2c14e',[0,h+.45,0]);part(g,ball(.1),'#f2c14e',[0,h+.85,0]);
+ return g}
+function padiglione(p,x,y,z,s=1){const g=gruppo(p,x,y,z,s);
+ part(g,box(5.4,.3,2.6),'#cdbfae',[0,.15,0]);
+ for(const a of [-2.3,2.3])for(const b of [-.9,.9]){part(g,cyl(.17,.19,3.1),'#c4443a',[a,1.85,b]);part(g,cyl(.25,.25,.14),'#f2c14e',[a,.37,b])}
+ part(g,box(5.2,.3,2.3),'#c4443a',[0,3.5,0]);part(g,box(5.2,.1,2.35),'#f2c14e',[0,3.3,0]);
+ part(g,cone(3.9,1.3,4),'#3f8f8a',[0,4.25,0],[1,1,.55],[0,Math.PI/4,0]);
+ for(const a of [-1,1])part(g,caps(.09,.55),'#f2c14e',[a*2.8,3.8,0],[1,1,1],[0,0,-a*.85]);part(g,ball(.2),'#f2c14e',[0,4.98,0]);
+ for(const a of [-1.55,1.55]){part(g,cyl(.02,.02,.35,8),'#8a3b23',[a,3.15,.9]);part(g,ball(.27),'#ff6a45',[a,2.73,.9],[1,1.15,1]);part(g,cyl(.13,.13,.08),'#f2c14e',[a,3.04,.9]);part(g,cyl(.13,.13,.08),'#f2c14e',[a,2.43,.9])}
+ /* muro del tempio, portone, finestre tonde, secondo tetto e gradini */
+ part(g,box(4.5,3,.16),'#f7e6c8',[0,1.8,-.95]);part(g,box(1.25,2,.08),'#7a2f22',[0,1.3,-.84]);part(g,new THREE.TorusGeometry(.64,.07,10,32,Math.PI),'#f2c14e',[0,2.3,-.82]);
+ for(const a of [-1.45,1.45]){part(g,new THREE.TorusGeometry(.4,.07,10,32),'#c4443a',[a,2,-.83]);part(g,new THREE.CircleGeometry(.36,28),'#8a3b23',[a,2,-.86])}
+ part(g,box(2.1,.55,1.2),'#f7e6c8',[0,4.95,0]);part(g,cone(2,.95,4),'#3f8f8a',[0,5.68,0],[1,1,.55],[0,Math.PI/4,0]);part(g,ball(.16),'#f2c14e',[0,6.25,0]);
+ part(g,box(2.4,.14,.5),'#d9ccbc',[0,.07,1.5]);
+ return g}
+function stagno(p,x,y,z,r,sz=.65){const g=gruppo(p,x,y,z),c=new THREE.CircleGeometry(1,64),ninfee=[];
+ piatto(g,c,'#d6c9ae',0,.005,0,r*1.09,r*sz*1.14);piatto(g,c,'#8fd3e0',0,.012,0,r,r*sz);piatto(g,c,'#a9e0ea',-r*.14,.016,-r*sz*.12,r*.66,r*sz*.6);
+ for(let i=0;i<14;i++){const a=i*.449*Math.PI+(i%3)*.1;part(g,ball(.16+.05*(i%3)),i%2?'#bcb6ab':'#a9a397',[Math.cos(a)*r*1.05,.04,Math.sin(a)*r*sz*1.08],[1.2,.55,1])}
+ for(const [a,b,fiore] of [[-.45,.2,true],[.35,-.3,false],[.5,.35,true],[-.1,-.45,false],[.05,.25,false]]){const n=gruppo(g,a*r,.03,b*r*sz);ninfee.push(n);
+  piatto(n,new THREE.CircleGeometry(.15*r,28,.5,5.6),'#5fae57',0,0,0,1,.75,a*3);
+  if(fiore){for(let i=0;i<7;i++){const t=i/7*Math.PI*2;part(n,cone(.1,.3,10),'#ff9ec0',[Math.cos(t)*.14,.13,Math.sin(t)*.14],[1,1,.6],[Math.sin(t)*.7,0,-Math.cos(t)*.7])}part(n,ball(.09),'#ffd23f',[0,.14,0])}}
+ g.userData.ninfee=ninfee;return g}
+function ponte(p,x,y,z,s=1){const g=gruppo(p,x,y,z,s),R=2,N=15,y0=a=>Math.sin(a)*.95;
+ for(let i=0;i<N;i++){const a=Math.PI*(i+.5)/N;part(g,box(.34,.13,1.1),'#c4443a',[-Math.cos(a)*R,y0(a),0],[1,1,1],[0,0,Math.atan(Math.cos(a)*.95/(Math.sin(a)*R||1))])}
+ for(const b of [-.55,.55]){for(let i=0;i<=6;i++){const a=Math.PI*(.04+i*.92/6);part(g,cyl(.05,.05,.6,10),'#a5322c',[-Math.cos(a)*R,y0(a)+.3,b]);part(g,ball(.085),'#f2c14e',[-Math.cos(a)*R,y0(a)+.63,b])}
+  part(g,new THREE.TorusGeometry(1,.028,8,48,Math.PI*.9),'#a5322c',[0,.6,b],[R,.95,1.6],[0,0,Math.PI*.05])}
+ return g}
+function cespuglio(p,x,y,z,s=1){const g=gruppo(p,x,y,z,s);for(const [a,b,r,c] of [[0,.35,.5,'#8cc56b'],[-.5,.22,.34,'#a5d37f'],[.5,.24,.36,'#76b35c']])part(g,ball(r),c,[a,b,0]);
+ for(const [a,b] of [[-.2,.75],[.3,.62],[-.55,.5]])part(g,ball(.09),'#ffffff',[a,b,.3]);return g}
+function pietra(p,x,y,z,s=1){return piatto(p,new THREE.CircleGeometry(.55,9),'#dcd3c1',x,y,z,s,s*.75,x*3+z)}
+function petali(p,n,w,d,y=.02,z0=0){const c=new THREE.CircleGeometry(.11,12);for(let i=0;i<n;i++){const a=Math.sin(i*91.7)*43758.5,b=Math.sin(i*47.3)*24634.6;
+ piatto(p,c,i%3?'#ffc4d6':'#ffabc4',(a-Math.floor(a)-.5)*w,y,z0+(b-Math.floor(b)-.5)*d,1,.6,i)}}
+
+return {soft,part,ball,persona,ciliegio,bambu,pagoda,padiglione,stagno,ponte,cespuglio,pietra,petali,caps,cone,cyl,box,piatto}})();
+/* ========== le scene della leggenda ========== */
+const creaLeggenda=(()=>{
+/* La leggenda del Tangram in quattro scene: il giardino, il dono, la caduta, le figure */
+
+const U=.46, h=Math.SQRT1_2;
+const TILE=[[[0,0],[4,0],[2,2]],[[0,0],[2,2],[0,4]],[[4,2],[4,4],[2,4]],[[4,0],[4,2],[3,1]],[[2,2],[3,3],[1,3]],[[2,2],[3,1],[4,2],[3,3]],[[0,4],[1,3],[3,3],[2,4]]];
+const centro=v=>[0,1].map(k=>v.reduce((s,p)=>s+p[k],0)/v.length);
+const smooth=k=>k*k*(3-2*k);
+/* come girare il pezzo base (local) per farlo coincidere con il poligono v */
+function posa(local,v){const c=centro(v),t=v.map(p=>[p[0]-c[0],p[1]-c[1]]);
+ for(const f of [1,-1])for(let r=0;r<8;r++){const a=r*Math.PI/4,q=local.map(([x,y])=>{x*=f;return [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)]});
+  if(q.every(p=>t.some(w=>Math.hypot(p[0]-w[0],p[1]-w[1])<.08)))return {c,f,ry:-a}}
+ return {c,f:1,ry:0}}
+
+function creaLeggenda({PIECES,FIG,solido,tween,wait,say}){
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(20,innerWidth/innerHeight,.5,300);
+ /* fondo piatto chiarissimo, come nel mondo di Pocoyo: niente gradienti, niente nebbia */
+ scene.background=new THREE.Color('#eef8ff');
+ scene.add(new THREE.HemisphereLight(0xffffff,0xdfeedd,2.5));
+ const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(-7,13,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14});sun.shadow.radius=6;sun.shadow.bias=-.0004;scene.add(sun);
+
+ const prato=new THREE.Mesh(new THREE.PlaneGeometry(200,120),new THREE.MeshLambertMaterial({color:'#b4ec8f'}));prato.rotation.x=-Math.PI/2;prato.position.y=-.02;prato.receiveShadow=true;scene.add(prato);
+ /* monti e colline lontane */
+ const monti=new THREE.Group();scene.add(monti);
+ for(const [x,z,r,a,c] of []){M.part(monti,M.cone(r,a,40),c,[x,a/2-1,z]);M.part(monti,M.cone(r*.28,a*.28,40),'#ffffff',[x,a*.86-1+.05,z])}
+ for(const [x,z,r,c] of [[-19,-27,9,'#c4f0a8'],[2,-33,13,'#d6f6c0'],[22,-28,10,'#c4f0a8']])M.part(scene,M.ball(r),c,[x,-r*.72,z],[1.3,1,.7]);
+ /* piazzetta di pietra chiara e sentiero */
+ const lastra=M.piatto(scene,new THREE.CircleGeometry(1,64),'#efe4cd',0,.004,.9,4.1,2.7);
+ for(let i=0;i<9;i++)M.pietra(scene,-3.9-i*.95,.008,1.1+Math.sin(i*1.4)*.35,.85);
+ /* architetture e piante */
+ const tempio=M.padiglione(scene,.9,0,-4.2,1.02);
+ M.pagoda(scene,9.6,0,-10,1.35);
+ const acqua=M.stagno(scene,-7.2,0,-4.6,3.9,.7);M.ponte(scene,-7.2,0,-4.9,1.35);
+ M.ciliegio(scene,-5.6,0,-9,1.7);M.ciliegio(scene,6.1,0,-2.9,1.15);M.ciliegio(scene,-12.5,0,-6,1.4);M.ciliegio(scene,15,0,-9,1.6);
+ const bambu=[M.bambu(scene,-10.6,0,-1.6,1.35),M.bambu(scene,11.4,0,-4.5,1.5),M.bambu(scene,8.3,0,-.4,.9)];
+ for(const [x,z,s] of [[-6.4,-.7,.9],[5.4,-1.3,.8],[-3.2,-3.6,.75],[7.2,2.6,.7],[-8.4,3,.75]])M.cespuglio(scene,x,0,z,s);
+ M.petali(scene,70,16,8,.01,.5);
+ /* petali che cadono piano */
+ const petalo=new THREE.CircleGeometry(.09,10),volanti=[...Array(26)].map((_,i)=>{const m=new THREE.Mesh(petalo,new THREE.MeshBasicMaterial({color:i%2?'#ff8fba':'#ffa6c9',side:THREE.DoubleSide}));scene.add(m);return m});
+
+ const monaco=M.persona({shirt:'#f2932e',pants:'#b9542a',robe:'#f2932e',skin:'#eeb58a',hair:'#999',monk:true});
+ const giovane=M.persona({shirt:'#4f8fd6',pants:'#2f5f9e',robe:'#4f8fd6',skin:'#f3c29b',hair:'#1f1712'});
+ scene.add(monaco.g,giovane.g);
+ /* la gente del tempio, seduta ad ascoltare: [x, z, grandezza, aspetto] */
+ const gente=[[-3.7,-1.2,.74,{shirt:'#e86f8a',pants:'#b8456b',skin:'#eeb58a',hair:'#2a1a14',girl:true}],
+  [-2.4,-1.8,.74,{shirt:'#7fbf6a',pants:'#4f7f45',skin:'#d9996c',hair:'#1f1712'}],
+  [3,.9,.74,{shirt:'#b58ad9',pants:'#6d4f9e',skin:'#f3bd92',hair:'#3a2317'}],
+  [3.9,-.5,.74,{shirt:'#ffd166',pants:'#c98a2e',skin:'#d9996c',hair:'#2a1a14',girl:true}],
+  [2.7,-1.6,.74,{shirt:'#6fc7c4',pants:'#2f7f86',skin:'#eeb58a',hair:'#4a2a1a'}]].map(([x,z,s,o])=>{
+  const b=M.persona(o);b.g.scale.setScalar(s);b.g.position.set(x,-.6*s,z);b.g.rotation.y=Math.atan2(1.1-x,.5-z);b.legL.rotation.x=b.legR.rotation.x=-Math.PI/2;scene.add(b.g);return b}); /* la piastrella: sette pezzi che insieme fanno il quadrato */
+ const tile=new THREE.Group();scene.add(tile);
+ const pezzi=PIECES.map(([,color,v],i)=>{const c=centro(v),local=v.map(p=>[p[0]-c[0],p[1]-c[1]]);
+  const m=solido(local,color);return {m,local,color,posa:posa(local,TILE[i].map(p=>[(p[0]-2)*h,(p[1]-2)*h]))}});
+ const bianco=new THREE.Color('#fff6e4');
+ function ricomponi(){tile.rotation.set(Math.PI/2,0,0);for(const p of pezzi){tile.add(p.m);const {c,f,ry}=p.posa;p.m.position.set(c[0]*U,0,c[1]*U);p.m.rotation.set(0,ry,0);p.m.scale.set(f*U,U*.8,U)}}
+ function tinta(k){pezzi.forEach(p=>{p.m.material.color.copy(bianco).lerp(new THREE.Color(p.color),k);p.m.material.emissive.copy(p.m.material.color)})}
+
+ /* pose: braccia in avanti per reggere, braccia alte di lato per lo stupore */
+ const S={reggeM:0,reggeG:0,stupore:0,inchino:0,parlaM:0,parlaG:0,passo:0,mano:0};
+ const inquadra=(p,l)=>({p:new THREE.Vector3(...p),l:new THREE.Vector3(...l)});
+ /* palcoscenico frontale: fov stretto (20), camera quasi ad altezza d'occhi, quasi niente prospettiva */
+ const CAM={largo:inquadra([0,3.2,26],[0,2.2,-2]),dono:inquadra([0,2.6,18.7],[0,1.6,0]),caduta:inquadra([.2,3.2,15.3],[0,.8,1]),figure:inquadra([0,12,13.7],[0,0,2])};
+ let cp=CAM.largo.p.clone(),cl=CAM.largo.l.clone(),scossa=-1e9,inMano=true;
+ const vai=(k,ms)=>{const a=cp.clone(),b=cl.clone();return tween(ms,q=>{const e=smooth(q);cp.lerpVectors(a,CAM[k].p,e);cl.lerpVectors(b,CAM[k].l,e)})};
+ const anima=(obj,key,a,ms)=>{const da=obj[key];return tween(ms,q=>obj[key]=da+(a-da)*smooth(q))};
+ const davanti=b=>new THREE.Vector3(b.g.position.x+Math.sin(b.g.rotation.y)*.82,1.12,b.g.position.z+Math.cos(b.g.rotation.y)*.82);
+ /* la tavoletta sta nelle mani del monaco (mano=0) e passa al giovane (mano=1) */
+ const reggi=()=>{tile.position.lerpVectors(davanti(monaco),davanti(giovane),S.mano);tile.rotation.set(Math.PI/2,0,0)};
+
+ /* ---------- il saggio cinese: veste di giada con bordi d'oro, crocchia bianca, baffi morbidi e barba lunga ---------- */
+ const nonno=M.persona({shirt:'#2f9a74',pants:'#e2ae3a',robe:'#2f9a74',skin:'#eeb58a',hair:'#f4f4f2',saggio:true});scene.add(nonno.g);nonno.g.visible=false;
+ /* crocchia con fermaglio e capelli sulla nuca: seguono la testa in ritardo */
+ const chioma=new THREE.Group();nonno.head.add(chioma);
+ M.part(chioma,M.ball(.24),'#f4f4f2',[0,.7,-.12],[1,.95,1]);M.part(chioma,M.cyl(.17,.19,.09),'#e2ae3a',[0,.58,-.11]);
+ M.part(chioma,M.caps(.03,.56),'#c8423a',[0,.73,-.1],[1,1,1],[0,0,Math.PI/2]);for(const s of [-1,1])M.part(chioma,M.ball(.055),'#e2ae3a',[s*.33,.73,-.1]);
+ for(const [x,y,z,r] of [[-.5,-.12,-.3,.24],[.5,-.12,-.3,.24],[0,-.22,-.46,.32]])M.part(chioma,M.ball(r),'#f4f4f2',[x,y,z]);
+ /* baffi corti e barba a punta, sotto la bocca */
+ const baffi=new THREE.Group();baffi.position.set(0,-.25,.6);nonno.head.add(baffi);
+ for(const s of [-1,1])M.part(baffi,M.caps(.04,.17),'#f4f4f2',[s*.15,.01,.02],[1,1,.8],[0,0,Math.PI/2-s*.38]);
+ const barba=new THREE.Group();barba.position.set(0,-.5,.44);nonno.head.add(barba);
+ M.part(barba,M.ball(.2),'#f4f4f2',[0,-.08,0],[1.25,.8,.7]);M.part(barba,M.cone(.19,.56),'#f4f4f2',[0,-.45,.02],[1,1,.6],[Math.PI,0,0]);
+ /* colletto incrociato d'oro e fascia rossa in vita */
+ for(const s of [-1,1])M.part(nonno.g,M.box(.09,.52,.05),'#e2ae3a',[s*.13,1.32,.3],[1,1,1],[-.08,0,s*.5]);
+ M.part(nonno.g,M.cyl(.42,.45,.17),'#c8423a',[0,1.0,0],[1,1,.92]);M.part(nonno.g,M.box(.13,.46,.05),'#c8423a',[.1,.72,.52],[1,1,1],[-.22,0,0]);
+ /* busto: tutto tranne le gambe si piega dall'orlo della veste, i piedi restano fermi */
+ const busto=new THREE.Group();busto.position.y=.2;
+ for(const c of [...nonno.g.children])if(c!==nonno.legL&&c!==nonno.legR){busto.add(c);c.position.y-=.2}
+ nonno.g.add(busto);
+ /* mani giunte davanti al petto, piu' avanti della barba: braccio puntato dalla spalla alla mano */
+ const giunte=[[nonno.armL,-1],[nonno.armR,1]].map(([a,s])=>{const da=new THREE.Vector3(s*.29,-.66,0).normalize(),
+  verso=new THREE.Vector3(s*(.07-.44),1.25-1.42,.594).normalize();return {a,s,mano:a.children[a.children.length-1],q:new THREE.Quaternion().setFromUnitVectors(da,verso)}});
+ /* mani libere, gesti e parlato */
+ const E={braccio:0,su:0,parla:0,guarda:0,mani:0,inchino:0};
+ const attori=[monaco,giovane,...gente];
+ const mostraCinesi=v=>attori.forEach(b=>b.g.visible=v);
+ /* [indici dei pezzi, posto di ciascuno, rotazione per vederli dritti] */
+ const GRUPPI=[[[0,[-.3,3.15],.75],[1,[1.3,3.15],.75]],[[2,[2.6,3.15],1]],[[3,[-.5,1.45],-.75],[4,[.5,1.45],-.75]],[[5,[1.5,1.45],0]],[[6,[2.5,1.45],0]]];
+ const molla=q=>1+2.4*Math.pow(q-1,3)+1.4*Math.pow(q-1,2);
+ let galleggia=[];
+ async function einstein(vivo){reset();mostraCinesi(false);tempio.visible=monti.visible=false;nonno.g.visible=true;tinta(1);
+  cp.set(.5,2.4,18.9);cl.set(.5,2.05,0);
+  pezzi.forEach(p=>{scene.add(p.m);p.m.visible=false});
+  await wait(350);if(!vivo())return;
+  for(const [n,g] of GRUPPI.entries()){const gruppo=g.map(([i,posto,giri])=>[i,posto,giri*Math.PI]);
+   const voce=say('ein'+(n+1)+'_s');E.parla=1;anima(E,'braccio',1,350);anima(E,'guarda',gruppo[0][1][1]>2?1:.6,300);
+   await Promise.all(gruppo.map(async([i,[x,y],giro],j)=>{await wait(j*220);const p=pezzi[i],u=.62;p.m.visible=true;
+    await tween(700,q=>{const e=smooth(q),k=Math.max(.01,molla(q));
+     p.m.position.set(.6+(x-.6)*e,2.3+(y-2.3)*e+Math.sin(Math.PI*e)*.7,.6);p.m.rotation.set(Math.PI/2,giro+(1-e)*2.5,0);p.m.scale.set(u*k,u*.8*k,u*k)});
+    galleggia.push({p,y,giro,f:i*1.3,t0:performance.now()})}));
+   await voce;E.parla=0;if(!vivo())return;await anima(E,'braccio',.45,200);if(!vivo())return}
+  const fine=say('ein6_s');E.parla=1;anima(E,'guarda',0,400);anima(E,'braccio',0,400);
+  await wait(1200);if(!vivo())return;await anima(E,'su',1,500);await wait(1500);if(!vivo())return;await anima(E,'su',0,500);
+  await fine;E.parla=0;await wait(3000)}
+ /* ---------- congedo: il quadrato si scompone, nascono le figure, Einstein saluta ---------- */
+ const U2=.56;
+ const inQuadrato=p=>({x:1.7+p.posa.c[0]*.62,y:2.3-p.posa.c[1]*.62,ry:p.posa.ry,f:p.posa.f,u:.62});
+ const inFigura=nome=>{const posti=[];for(const s of FIG[nome]){const p=pezzi[s.i],t=posa(p.local,s.v);posti[s.i]={x:1.9+t.c[0]*U2,y:2.3-t.c[1]*U2,ry:t.ry,f:t.f,u:U2}}return posti};
+ /* i pezzi stanno in piedi: da dove sono volano al nuovo posto girando su se stessi */
+ const muovi=(posti,ms)=>Promise.all(pezzi.map((p,i)=>{const b=posti[i],a=p.m.position.clone(),r=p.m.rotation.y,s=Math.abs(p.m.scale.x),fx=Math.sign(p.m.scale.x)||1;
+  let d=(b.ry-r)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;
+  return tween(ms+i*60,q=>{const e=smooth(q),k=s+(b.u-s)*e,f=q<.5?fx:b.f;p.m.position.set(a.x+(b.x-a.x)*e,a.y+(b.y-a.y)*e,.6+Math.sin(Math.PI*q)*(.5+i*.08));p.m.rotation.set(Math.PI/2,r+d*e,0);p.m.scale.set(f*k,k*.8,k)})}));
+ async function congedo(vivo){reset();mostraCinesi(false);tempio.visible=monti.visible=false;nonno.g.visible=true;tinta(1);
+  cp.set(.5,2.4,18.9);cl.set(.5,2.05,0);
+  pezzi.forEach((p,i)=>{const b=inQuadrato(p);scene.add(p.m);p.m.position.set(b.x,b.y,.6);p.m.rotation.set(Math.PI/2,b.ry,0);p.m.scale.set(.01*b.f,.008,.01)});
+  await muovi(pezzi.map(inQuadrato),900);if(!vivo())return;
+  /* "hai composto con le sette pietre... hai allenato la tua mente" */
+  let v=say('fine1b_s');E.parla=1;anima(E,'braccio',1,400);anima(E,'guarda',1,400);await v;E.parla=0;if(!vivo())return;
+  /* "da un quadrato scomposto nascono infinite forme": si scompone, gira, si ricompone */
+  v=say('fine2_s');E.parla=1;
+  await muovi(pezzi.map((p,i)=>{const [x,y]=[[.1,3.3],[1.7,3.5],[3.4,3.2],[.2,1.4],[1.3,1.1],[2.5,1.6],[3.7,1.3]][i];return {x,y,ry:p.posa.ry+Math.PI*(i%2?.75:-.75),f:1,u:.55}}),900);if(!vivo())return;
+  for(const nome of ['gatto','barca','razzo']){await muovi(inFigura(nome),900);if(!vivo())return;await wait(500);if(!vivo())return}
+  await v;E.parla=0;if(!vivo())return;
+  /* "bravo piccolo scienziato": braccia in alto, il quadrato torna intero */
+  v=say('fine5_t');E.parla=1;anima(E,'guarda',0,400);anima(E,'braccio',0,400);muovi(pezzi.map(inQuadrato),1100);
+  await anima(E,'su',1,500);await wait(1400);if(!vivo())return;await anima(E,'su',0,500);await v;E.parla=0;if(!vivo())return;
+  /* saluto giapponese: mani giunte, leggero inchino mentre dice "sayonara", poi torna dritto */
+  anima(E,'mani',1,700);await wait(450);if(!vivo())return;
+  v=say('fine4_t');E.parla=1;await anima(E,'inchino',1,800);await v;E.parla=0;await wait(700);if(!vivo())return;
+  await anima(E,'inchino',0,900);if(!vivo())return;await wait(600);await anima(E,'mani',0,600);await wait(600)}
+ /* ---------- presentazione: il quadrato di sette pezzi e tre figure che si muovono come nella scena di Einstein ---------- */
+ const DX=-1.2,spo=b=>({...b,x:b.x+DX});
+ async function intro(vivo){reset();mostraCinesi(false);tempio.visible=monti.visible=false;nonno.g.visible=false;tinta(1);
+  cp.set(.5,2.4,18.9);cl.set(.5,2.05,0);
+  pezzi.forEach(p=>{const b=spo(inQuadrato(p));scene.add(p.m);p.m.visible=true;p.m.position.set(b.x,b.y,.6);p.m.rotation.set(Math.PI/2,b.ry,0);p.m.scale.set(.01*b.f,.008,.01)});
+  await muovi(pezzi.map(p=>spo(inQuadrato(p))),900);
+  while(vivo()){for(const nome of ['gatto','barca','razzo',null]){await wait(500);if(!vivo())return;await muovi(nome?inFigura(nome).map(spo):pezzi.map(p=>spo(inQuadrato(p))),900);if(!vivo())return}}}
+ function updateEinstein(now,t){
+  nonno.g.position.set(-2.9,Math.sin(t*1.6)*.03,.2);nonno.g.rotation.set(0,.22+E.mani*.2,Math.sin(t*.9)*.02*(1-E.mani));busto.rotation.x=E.inchino*.34;
+  nonno.head.rotation.set(Math.sin(t*5)*.05*E.parla*(1-E.mani)-E.su*.08+E.inchino*.22,(E.guarda*.3+Math.sin(t*.8)*.06)*(1-E.mani),Math.sin(t*1.3)*.05*(1-E.mani));
+  chioma.rotation.set(-nonno.head.rotation.x*.5+Math.sin(t*1.7)*.02,-nonno.head.rotation.y*.35,-nonno.head.rotation.z*.7+Math.sin(t*2.3+1)*.03);
+  /* bocca e baffi si muovono solo mentre si sente una sua frase */
+   const dice=voce&&!voce.paused&&voce.currentTime>0&&/\/(ein\d|u_fine)/.test(voce.src)&&!(voce.currentTime>.86&&voce.src.includes('u_fine4_t'))?.15+.85*Math.abs(Math.sin(t*10)*Math.sin(t*3.7)):0;nonno.bocca.visible=dice>0;nonno.sorriso.visible=!dice;nonno.bocca.scale.y=dice||1;E.bocca=dice;
+   baffi.position.y=-.25+dice*.025;barba.rotation.x=dice*.05+Math.sin(t*1.4)*.02-E.inchino*.22;barba.position.z=.44+E.inchino*.09;barba.rotation.z=Math.sin(t*1.1+1)*.03;
+  /* il braccio destro indica i pezzi; alla fine si alzano tutte e due */
+  nonno.armR.rotation.set(0,0,0);nonno.armL.rotation.set(0,0,0);
+  nonno.armR.rotation.z=.06+Math.max(E.braccio*(1.4+Math.sin(t*4)*.1),E.su*(1.55+Math.sin(t*6)*.12));
+  nonno.armL.rotation.z=-.06-E.su*(1.55+Math.sin(t*6+1)*.12)-E.parla*(1-E.su)*(.2+Math.sin(t*4.5)*.15);
+  nonno.armL.rotation.x=-E.parla*(1-E.su)*.5;
+  giunte.forEach(({a,s,mano,q})=>{const k=E.mani;a.quaternion.slerp(q,k);a.position.set(s*(.34+.1*k),1.22,.14*k);
+   mano.quaternion.copy(a.quaternion).invert();mano.quaternion.slerp(new THREE.Quaternion(),1-k);mano.scale.set(1-.4*k,1+.45*k,1-.1*k)});
+  const o=(t%3.4)<.14?.1:1;nonno.eyes.forEach(e=>e.scale.y=o);
+  galleggia.forEach(({p,y,giro,f,t0})=>{const a=smooth(Math.min(1,(now-t0)/600));p.m.position.y=y+Math.sin(t*2+f)*.06*a;p.m.rotation.y=giro+Math.sin(t*1.4+f)*(.05+E.su*.14)*a})}
+
+ function reset(){tempio.visible=monti.visible=true;galleggia=[];Object.assign(E,{braccio:0,su:0,parla:0,guarda:0,mani:0,inchino:0});nonno.g.visible=false;mostraCinesi(true);pezzi.forEach(p=>p.m.visible=true);
+  Object.assign(S,{reggeM:0,reggeG:0,stupore:0,inchino:0,parlaM:0,parlaG:0,passo:0,mano:0});
+  monaco.g.position.set(1.05,0,0);monaco.g.rotation.set(0,-.5,0);giovane.g.position.set(-5.4,0,1);giovane.g.rotation.set(0,1,0);
+  ricomponi();tinta(0);inMano=true;tile.visible=false;tile.scale.setScalar(1);reggi();cp.copy(CAM.largo.p);cl.copy(CAM.largo.l);lastra.visible=true}
+
+ async function racconta(vivo){reset();
+  /* 1. nel tempio la gente ascolta il monaco */
+  S.parlaM=1;await say('t1_e2');S.parlaM=0;if(!vivo())return;
+  /* 2. arriva il giovane e dice che vuole conoscere il mondo */
+  let v=say('t2n_c');vai('dono',2600);anima(monaco.g.rotation,'y',-1,900);
+  S.passo=1;await tween(2400,q=>{giovane.g.position.x=-5.4+4.35*smooth(q);giovane.g.position.z=1-smooth(q)});await anima(S,'passo',0,200);if(!vivo())return;
+  await anima(S,'inchino',1,500);await anima(S,'inchino',0,500);await v;if(!vivo())return;
+  S.parlaG=1;await say('giovane_c');S.parlaG=0;if(!vivo())return;
+  /* 3. il monaco gli dà la tavoletta */
+  v=say('t3_c');tile.visible=true;tile.scale.setScalar(.01);anima(S,'reggeM',1,600);
+  await tween(600,q=>{const e=smooth(q);tile.scale.setScalar(.01+.99*e+Math.sin(q*Math.PI)*.15)});await v;if(!vivo())return;
+  S.parlaM=1;await say('monaco_c');S.parlaM=0;if(!vivo())return;
+  /* 4. il giovane la prende, gli cade e si rompe */
+  v=say('t4_c');anima(S,'reggeG',1,600);await wait(400);await anima(S,'mano',1,700);anima(S,'reggeM',0,500);await wait(250);if(!vivo())return;
+  vai('caduta',1300);inMano=false;const p0=tile.position.clone();
+  await tween(400,q=>{tile.rotation.z=Math.sin(q*Math.PI*4)*.16*q});
+  anima(S,'stupore',1,350);S.reggeG=0;wait(2800).then(()=>{if(vivo())anima(S,'stupore',0,900)});
+  await tween(720,q=>{const g=q*q;tile.position.set(p0.x+(-.05-p0.x)*q,p0.y+(.06-p0.y)*g,p0.z+(1.35-p0.z)*q);tile.rotation.set(Math.PI/2*(1-g),0,.16*(1-q))});if(!vivo())return;
+  scossa=performance.now();tinta(1);
+  await Promise.all(pezzi.map((p,i)=>{scene.add(p.m);p.m.position.add(tile.position);const a=p.m.position.clone(),[x,z]=[[-.7,.75],[-2.1,2.1],[2,2.3],[1.7,1],[-.1,2.9],[.55,1.75],[-.9,2]][i],r=p.m.rotation.y,giro=(i%2?1:-1)*(.6+i*.12);
+   return tween(800,q=>{const e=1-Math.pow(1-q,2);p.m.position.set(a.x+(x-a.x)*e,.02+Math.sin(Math.PI*q)*(.9+i*.09),a.z+(z-a.z)*e);p.m.rotation.y=r+giro*e})}));
+  if(!vivo())return;await v;if(!vivo())return;
+  /* 5. stupore e si passa a Einstein (le figure le racconta lui) */
+  anima(S,'stupore',0,600);await wait(900)}
+
+ function update(now){const t=now/1000;
+  cam.position.copy(cp);const k=(now-scossa)/280;if(k<1){cam.position.x+=Math.sin(now/17)*.09*(1-k);cam.position.y+=Math.sin(now/23)*.07*(1-k)}
+  /* su schermi stretti ci si allontana un po' */
+  const lontano=Math.max(1,1.6/cam.aspect);cam.position.sub(cl).multiplyScalar(lontano).add(cl);cam.lookAt(cl);
+  [monaco,giovane,...gente].forEach((b,n)=>{const f=t+n*1.9,attore=n<2,parla=n===0?S.parlaM:n===1?S.parlaG:0,regge=n===0?S.reggeM:n===1?S.reggeG:0,su=attore?S.stupore:S.stupore*.35;
+   const passo=n===1?S.passo:0,piccolo=b.g.scale.x;
+   b.g.position.y=(attore?0:-.6*piccolo)+Math.sin(f*1.7)*.025+Math.abs(Math.sin(t*7))*.09*passo+(attore?su*Math.max(0,Math.sin((now-scossa)/170))*(now-scossa<540?.25:0):0);
+   b.g.rotation.z=Math.sin(f*.9)*.015+Math.sin(t*7)*.04*passo;
+   if(attore){b.g.rotation.x=n===1?S.inchino*.3:0;b.legL.rotation.x=Math.sin(t*7)*.5*passo;b.legR.rotation.x=-Math.sin(t*7)*.5*passo}
+   b.head.rotation.set(Math.sin(f*3.1)*.07*parla+(attore?0:Math.sin(f*1.4)*.05)+su*.22,Math.sin(f*.8)*.12*(1-regge),Math.sin(f*1.3)*.05+su*(n%2?-.1:.1));
+   for(const [a,s] of [[b.armL,-1],[b.armR,1]]){a.rotation.x=-1.2*regge-parla*(1-regge)*(s>0?.55+Math.sin(t*5)*.25:.05);a.rotation.z=s*(Math.sin(f*1.7)*.05+(n===0?0:su)*(1.45+Math.sin(t*9)*.1))}
+   const o=(f%3.6)<.14?.1:1;b.eyes.forEach(e=>e.scale.y=o*(1+su*.25));
+   /* la bocca si muove solo mentre si sente la battuta di quel personaggio (il narratore non muove nessuna bocca) */
+   if(b.bocca){const sua=n===0?'u_monaco_c':'u_giovane_c',a=voce&&!voce.paused&&voce.currentTime>0&&voce.src.includes(sua)?.15+.85*Math.abs(Math.sin(t*10+n)*Math.sin(t*3.7+n*2)):0;S[n?'boccaG':'boccaM']=a;b.bocca.visible=a>0;b.sorriso.visible=!a;b.bocca.scale.y=a||1}});
+  if(inMano)reggi();
+  if(nonno.g.visible)updateEinstein(now,t);
+  volanti.forEach((m,i)=>{const q=(t*.07+i*.137)%1;m.position.set(((i*5.3)%22)-11+Math.sin(t*.8+i)*.6,7-q*7,-6+((i*3.7)%9)-4*q);m.rotation.set(t+i,t*1.3+i,0)});
+  bambu.forEach((b,i)=>b.userData.canne.forEach((c,j)=>c.rotation.z=Math.sin(t*1.1+i*2+j)*.03));
+  acqua.userData.ninfee.forEach((n,i)=>n.position.y=.03+Math.sin(t*1.5+i*2)*.008)}
+ function misura(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+ reset();
+ return {scene,cam,update,racconta,einstein,congedo,intro,reset,misura,S,E,vaiA:k=>vai(k,1)}}
+
+return creaLeggenda})();
+const $=id=>document.getElementById(id);
+const h=Math.SQRT1_2;
+
+/* ---------- pezzi e figure (unità = cateto del triangolino, y verso il basso) ---------- */
+const PIECES=[
+ ['grande','#f0334f',[[0,0],[0,-2],[-2,0]]],
+ ['grande','#16a9ee',[[0,0],[0,-2],[-2,0]]],
+ ['medio','#35c04a',[[0,0],[2,0],[1,1]]],
+ ['piccolo','#ffc800',[[0,0],[0,-1],[1,0]]],
+ ['piccolo','#ff5fa8',[[0,0],[0,-1],[1,0]]],
+ ['quadrato','#8f4fe0',[[0,0],[1,0],[1,1],[0,1]]],
+ ['parallelo','#ff7a14',[[0,0],[1,0],[2,1],[1,1]]]
+];
+// ogni riga: [indice del pezzo, vertici di arrivo]; l'ordine è il "programma"
+const roof=[[0,[[0,0],[0,-2],[-2,0]]],[1,[[0,0],[0,-2],[2,0]]]];
+const FIG={
+ barca:[[5,[[-2,0],[-1,0],[-1,1],[-2,1]]],[4,[[-1,0],[-1,1],[0,1]]],[6,[[-1,0],[0,0],[1,1],[0,1]]],[2,[[0,0],[2,0],[1,1]]],...roof,[3,[[0,-2],[0,-3],[1,-2]]]],
+ casa:[[5,[[-2,0],[-1,0],[-1,1],[-2,1]]],[4,[[-1,0],[-1,1],[0,1]]],[6,[[-1,0],[0,0],[1,1],[0,1]]],[2,[[0,0],[2,0],[1,1]]],[3,[[2,0],[2,1],[1,1]]],...roof],
+ albero:[[4,[[-.5,3],[.5,2],[.5,3]]],[6,[[-.5,2],[.5,1],[.5,2],[-.5,3]]],[3,[[-.5,1],[.5,1],[-.5,2]]],[5,[[-.5,0],[.5,0],[.5,1],[-.5,1]]],...roof,[2,[[0,-3],[-1,-2],[1,-2]]]],
+ razzo:[[0,[[-1,0],[1,0],[1,2]]],[1,[[-1,0],[-1,2],[1,2]]],[2,[[-1,0],[1,0],[0,-1]]],[3,[[-1,1],[-2,2],[-1,2]]],[4,[[1,1],[2,2],[1,2]]],[5,[[-.5,2],[.5,2],[.5,3],[-.5,3]]],[6,[[-.5,3],[.5,3],[1.5,4],[.5,4]]]],
+ gatto:[[5,[[0,-h],[h,0],[0,h],[-h,0]]],[3,[[-h,0],[-h,-2*h],[0,-h]]],[4,[[h,0],[h,-2*h],[0,-h]]],[0,[[0,h],[-2*h,3*h],[0,5*h]]],[1,[[0,h],[2*h,3*h],[0,5*h]]],[2,[[0,5*h],[-1,5*h+1],[1,5*h+1]]],[6,[[0,5*h],[1,5*h],[2,5*h+1],[1,5*h+1]]]],
+ /* seconda pagina: persona che corre, candela, ponte, martello, camion */
+ corridore:[[5,[[1,-3],[2,-3],[2,-2],[1,-2]]],[0,[[0,0],[2,-2],[0,-2]]],[3,[[0,-2],[-1,-2],[0,-1]]],[4,[[2,-2],[3,-2],[2,-1]]],[1,[[0,0],[0,2],[2,2]]],[2,[[-2,2],[0,2],[-1,3]]],[6,[[1,2],[2,2],[3,3],[2,3]]]],
+ candela:[[2,[[-1,5],[1,5],[0,4]]],[0,[[0,2],[-2,2],[0,4]]],[1,[[0,2],[2,2],[0,4]]],[3,[[-.5,1],[-.5,2],[.5,2]]],[6,[[-.5,0],[-.5,1],[.5,2],[.5,1]]],[4,[[-.5,0],[.5,0],[.5,1]]],[5,[[0,0],[h,-h],[0,-2*h],[-h,-h]]]],
+ ponte:[[0,[[-3.5,1],[-1.5,1],[-1.5,-1]]],[1,[[3.5,1],[1.5,1],[1.5,-1]]],[5,[[-1.5,-1],[-.5,-1],[-.5,0],[-1.5,0]]],[3,[[-.5,-1],[.5,-1],[-.5,0]]],[6,[[-.5,0],[.5,-1],[1.5,-1],[.5,0]]],[4,[[.5,0],[1.5,-1],[1.5,0]]],[2,[[-1,-1],[1,-1],[0,-2]]]],
+ martello:[[3,[[-.5,4],[-.5,5],[.5,5]]],[6,[[-.5,3],[-.5,4],[.5,5],[.5,4]]],[4,[[-.5,3],[.5,3],[.5,4]]],[5,[[-.5,2],[.5,2],[.5,3],[-.5,3]]],[0,[[-1,0],[-1,2],[1,2]]],[1,[[-1,0],[1,0],[1,2]]],[2,[[-1,0],[-1,2],[-2,1]]]],
+ camion:[[3,[[-2-h,0],[-2+h,0],[-2,h]]],[4,[[.4-h,0],[.4+h,0],[.4,h]]],[0,[[-3,0],[-3,-2],[-1,0]]],[1,[[-1,-2],[-3,-2],[-1,0]]],[5,[[-1,-1],[0,-1],[0,0],[-1,0]]],[2,[[0,0],[2,0],[1,-1]]],[6,[[-1,-2],[0,-2],[1,-1],[0,-1]]]]
+};
+const PAGINE=[['barca','casa','albero','razzo','gatto'],['corridore','candela','ponte','martello','camion']];
+const bbox=l=>{const x=l.map(p=>p[0]),y=l.map(p=>p[1]);return [(Math.min(...x)+Math.max(...x))/2,(Math.min(...y)+Math.max(...y))/2]};
+for(const k in FIG){const [cx,cy]=bbox(FIG[k].flatMap(s=>s[1]));FIG[k]=FIG[k].map(([i,v])=>({i,v:v.map(p=>[p[0]-cx,p[1]-cy])}))}
+const centro=v=>[0,1].map(k=>v.reduce((s,p)=>s+p[k],0)/v.length);
+
+/* ---------- scena 3D: giardino chiaro, giocattoli lucidi, ombre morbide ---------- */
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(devicePixelRatio);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.setClearColor('#f3faff');
+document.body.prepend(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(20,1,1,200);
+let leggenda=null;
+/* palcoscenico: fov stretto e camera meno dall'alto (angolo EL sul tavolo); il trascinamento usa il piano del tavolo, quindi funziona con qualsiasi angolo */
+const EL=.98;
+function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;
+ const d=Math.max(13.6,23.5/cam.aspect)/(2*Math.tan(cam.fov*Math.PI/360))*1.02;
+ cam.position.set(0,d*Math.sin(EL),d*Math.cos(EL));cam.lookAt(0,0,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();leggenda?.misura()}
+addEventListener('resize',resize);resize();
+scene.add(new THREE.HemisphereLight(0xffffff,0xc9c4d8,2.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(-6,14,-3);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:12,bottom:-12});sun.shadow.radius=7;scene.add(sun);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.16}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const root=new THREE.Group();scene.add(root);
+
+function geo(local,depth=.3,bev=.07){
+ // contorno rientrato, così lo smusso non fa sovrapporre i pezzi vicini
+ const n=local.length;let area=0;local.forEach((p,i)=>{const q=local[(i+1)%n];area+=p[0]*q[1]-q[0]*p[1]});const s=Math.sign(area),d=bev+.012;
+ const lines=local.map((p,i)=>{const q=local[(i+1)%n],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);return {p:[p[0]-s*dy/l*d,p[1]+s*dx/l*d],d:[dx/l,dy/l]}});
+ const inner=lines.map((b,i)=>{const a=lines[(i+n-1)%n],c=a.d[0]*b.d[1]-a.d[1]*b.d[0],t=((b.p[0]-a.p[0])*b.d[1]-(b.p[1]-a.p[1])*b.d[0])/c;return new THREE.Vector2(a.p[0]+a.d[0]*t,a.p[1]+a.d[1]*t)});
+ const g=new THREE.ExtrudeGeometry(new THREE.Shape(inner),{depth,bevelThickness:bev,bevelSize:bev,bevelSegments:4});
+ g.rotateX(Math.PI/2);g.translate(0,depth+bev,0);return g}
+const toy=c=>new THREE.MeshPhysicalMaterial({color:c,roughness:.8,clearcoat:.1,clearcoatRoughness:.6,emissive:c,emissiveIntensity:.13});
+function solid(local,color){const m=new THREE.Mesh(geo(local),toy(color));m.castShadow=m.receiveShadow=true;root.add(m);return m}
+function flat(v,color,opacity=1,y=.02){const s=new THREE.Shape(v.map(p=>new THREE.Vector2(p[0],p[1])));const g=new THREE.ShapeGeometry(s);g.rotateX(Math.PI/2);
+ const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:opacity<1,opacity}));m.position.y=y;root.add(m);return m}
+
+/* ---------- il giardino del gioco (sobrio: decori ai bordi, centro libero) e i due bambini ---------- */
+const bimbi=[M.persona({shirt:'#ffc400',pants:'#2f8fe8',skin:'#f3bd92',hair:'#4a2a1a'}),M.persona({shirt:'#ffffff',pants:'#ff5fa8',skin:'#d9996c',hair:'#2a1a14',girl:true})];
+bimbi.forEach((b,n)=>{b.g.position.set(n?8.4:-8.4,1.3,2.2);b.g.rotation.set(-EL+.03,0,0);scene.add(b.g)});
+const tondo=new THREE.CircleGeometry(1,72);
+for(const [x,c,b] of [[-4.6,'#fff6d6','#ffc81f'],[4.6,'#e6f6ff','#3fb8f5']]){M.piatto(scene,tondo,b,x,-.012,-.2,4.15,4.15);M.piatto(scene,tondo,c,x,-.008,-.2,3.95,3.95)}
+M.piatto(scene,new THREE.PlaneGeometry(1,1),'#ffefb8',-1,-.015,4.75,15.2,2.5);
+for(let i=0;i<15;i++){const a=-1+i*2/14;M.pietra(scene,a*11.5,-.014,-4.9-Math.cos(a*5)*.35,.8)}
+const chino=(o,a=-EL+.1)=>{o.rotation.x=a;return o};
+const acqua=M.stagno(scene,-10.6,-.02,-4.2,2.6,.8);
+chino(M.pagoda(scene,10.3,.1,-2.9,.62));
+chino(M.ciliegio(scene,-11.6,.1,1.2,.95));chino(M.ciliegio(scene,11.5,.1,1.6,1.05));
+const canne=[chino(M.bambu(scene,-10.9,.1,6,.95),-EL+.05),chino(M.bambu(scene,7.6,.1,-4.3,.7),-EL+.05)];
+for(const [x,z,s] of [[-8.3,-4.9,.7],[9,-5.2,.65],[-11,-1.7,.6],[11.6,4,.7]])chino(M.cespuglio(scene,x,0,z,s));
+M.petali(scene,70,25,12,-.006);
+let jumpAt=-1e9;
+function vivi(now){const t=now/1000,j=(now-jumpAt)/900;
+ bimbi.forEach((b,n)=>{const f=t+n*1.7;
+  b.g.position.y=1.3+(j<1?Math.abs(Math.sin(j*Math.PI*2))*.8:0)+Math.sin(f*2)*.04;
+  b.head.rotation.z=Math.sin(f*1.3)*.07;
+  const parla=talking&&b.girl;
+  b.armL.rotation.z=j<1?-1.45+Math.sin(t*14)*.2:Math.sin(f*2)*.07;
+  b.armR.rotation.z=j<1?1.45-Math.sin(t*14)*.2:parla?1.25+Math.sin(t*7)*.3:-Math.sin(f*2)*.07;
+  const o=(f%3.6)<.14?.1:1;b.eyes.forEach(e=>e.scale.y=o)});
+ canne.forEach((c,i)=>c.userData.canne.forEach((s,j)=>s.rotation.z=Math.sin(t*1.1+i*2+j)*.03));
+ acqua.userData.ninfee.forEach((n,i)=>n.position.y=.03+Math.sin(t*1.5+i*2)*.008)}
+/* ---------- animazioni ---------- */
+const tweens=new Set();let epoch=0;
+const tween=(ms,f)=>new Promise(res=>{const t={t0:performance.now(),ms,f,res};tweens.add(t)});
+const wait=ms=>tween(ms,()=>{});
+const inOut=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+const back=k=>1+2.4*Math.pow(k-1,3)+1.4*Math.pow(k-1,2);
+function fly(m,x,z,{ms=800,lift=3,spin=0,scale=1,ry}={}){const p=m.position.clone(),s=Math.abs(m.scale.y),r=m.rotation.y,fx=Math.sign(m.scale.x);const r1=ry??r;
+ return tween(ms,k=>{const e=inOut(k);m.position.set(p.x+(x-p.x)*e,p.y*(1-e)+Math.sin(Math.PI*e)*lift,p.z+(z-p.z)*e);m.rotation.y=r+(r1-r)*e+spin*(1-e)*(k<1?1:0);
+  const sc=s+(scale-s)*e,sq=k>.85?Math.sin((k-.85)/.15*Math.PI)*.22:0;m.scale.set(sc*fx*(1+sq*.5),sc*(1-sq),sc*(1+sq*.5))})}
+
+/* ---------- voce e musica ---------- */
+let ac,mg,muto=false,talking=false,voce=null,finish=null;
+function say(n){if(voce){voce.pause();finish()}return new Promise(res=>{const a=voce=new Audio(`audio/${n.startsWith('ein')?n:'u_'+n}.mp3`);a.muted=muto;talking=true;
+ finish=()=>{if(voce===a){voce=null;talking=false}res()};a.onended=()=>{if(n==='guarda1_c'&&a.currentTime>0)guardaDetto=true;finish()};a.onerror=finish;a.play().catch(finish)})}
+function musica(){if(ac)return;ac=new AudioContext();mg=ac.createGain();mg.connect(ac.destination);
+ const mel=[76,0,79,81,84,0,81,79,76,79,74,0,72,74,76,0,77,0,81,84,86,0,84,81,79,76,74,76,72,0,0,0],bass=[48,53,45,55];let n=0,next=ac.currentTime+.1;
+ const nota=(m,t,vol,dur,type)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=440*Math.pow(2,(m-69)/12);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(mg);o.start(t);o.stop(t+dur)};
+ setInterval(()=>{mg.gain.value=!muto&&!attesa?(talking?.3:1):0;while(next<ac.currentTime+.3){const m=mel[n%32];if(m){nota(m,next,.07,.45,'sine');nota(m+24,next,.012,.12,'sine')}
+  if(n%4===0)nota(bass[(n>>3)%4],next,.11,.6,'triangle');if(n%4===2)nota(bass[(n>>3)%4]+19,next,.04,.25,'triangle');next+=.27;n++}},60)}
+
+/* ---------- stato ---------- */
+let attesa=true,kids=[],fig=null,order=[],step=0,busy=true,sel=null,mode='',tutorialFatto=false,hintM=null,hintT=0;
+function clear(){epoch++;tweens.clear();if(voce){voce.pause();finish()}for(const m of [...root.children]){root.remove(m);m.geometry.dispose();m.material.dispose()}
+ kids=[];sel=null;hintM=null;clearTimeout(tMano);$('strip').textContent='';$('hand').style.display='none'}
+const icon=(polys,cols)=>{const all=polys.flat(),x=all.map(p=>p[0]),y=all.map(p=>p[1]),a=Math.min(...x),b=Math.min(...y),w=Math.max(Math.max(...x)-a,Math.max(...y)-b),dx=a-(w-(Math.max(...x)-a))/2-w*.1,dy=b-(w-(Math.max(...y)-b))/2-w*.1;
+ return `<svg viewBox="${dx} ${dy} ${w*1.2} ${w*1.2}">`+polys.map((q,i)=>`<polygon points="${q.join(' ')}" fill="${cols[i]}" stroke="${cols[i]}" stroke-width="${w*.012}" stroke-linejoin="round"/>`).join('')+'</svg>'};
+
+/* posizione di un pezzo del bambino: x,z, rot (ottavi di giro), flip */
+function applyK(k){k.m.position.set(k.x,k.done?0:k.y||0,k.z);k.m.rotation.y=-k.rot*Math.PI/4;k.m.scale.set(k.s*(k.flip?-1:1),k.s,k.s)}
+const worldV=k=>{const a=k.rot*Math.PI/4;return k.local.map(([x,y])=>{x*=k.flip?-1:1;return [k.x+x*Math.cos(a)-y*Math.sin(a),k.z+x*Math.sin(a)+y*Math.cos(a)]})};
+function makeKids(places,scale){kids=PIECES.map(([kind,color,v],i)=>{const c=centro(v),local=v.map(p=>[p[0]-c[0],p[1]-c[1]]);
+ const k={i,kind,color,local,m:solid(local,color),x:places[i][0],z:places[i][1],home:places[i],rot:[2,6,3,1,5,1,2][i],flip:false,s:scale,small:scale};k.m.userData.k=k;applyK(k);return k})}
+
+/* ---------- la leggenda (scene in leggenda.js): parte prima del gioco ---------- */
+function geoPezzo(local,color){const m=new THREE.Mesh(geo(local),toy(color));m.castShadow=m.receiveShadow=true;return m}
+leggenda=creaLeggenda({PIECES,FIG,solido:geoPezzo,tween,wait,say});
+let scena='';
+async function storia(){clear();$('titolo').hidden=true;const e=epoch;mode='storia';scena='leggenda';$('salta').hidden=false;
+ await leggenda.racconta(()=>e===epoch);if(e===epoch)scienziato()}
+/* dopo la leggenda Einstein presenta i sette pezzi, poi si va alla scelta */
+async function scienziato(){clear();const e=epoch;mode='storia';scena='einstein';$('salta').hidden=false;
+ await leggenda.einstein(()=>e===epoch);if(e===epoch)percorso(0)}
+async function congedo(){clear();const e=epoch;mode='storia';scena='congedo';drag=null;busy=true;$('cammino').hidden=true;$('tools').hidden=true;$('salta').hidden=false;
+ await leggenda.congedo(()=>e===epoch);if(e===epoch){finito();copertina()}}
+function copertina(){clear();mode='intro';attesa=true;$('titolo').hidden=false;$('salta').hidden=true;$('cammino').hidden=true;$('start').hidden=false;const e=epoch;leggenda.intro(()=>e===epoch);pagina=0;posto=0;tutorialFatto=false;fatte.clear()}
+/* ---------- percorso guidato: le dieci figure una dopo l'altra (prima pagina, poi seconda), senza scelta libera ---------- */
+const fatte=new Set();let guardaDetto=false;
+const SPUNTA='<svg class="spunta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3cc04a" stroke="#fff" stroke-width="2"/><path d="M6.5 12.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CAMMINO=[...PAGINE[0],...PAGINE[1]];let pagina=0,posto=0;
+/* striscia solo di immagini: le figure fatte hanno la spunta, quella di adesso è cerchiata, non si tocca */
+function segniCammino(){const d=$('cammino');d.hidden=false;d.textContent='';
+ CAMMINO.forEach((k,i)=>{const t=document.createElement('div');t.className='tappa'+(fatte.has(k)?' fatta':i===posto?' ora':'');t.innerHTML=icon(FIG[k].map(s=>s.v),FIG[k].map(s=>PIECES[s.i][1]))+(fatte.has(k)?SPUNTA:'');d.appendChild(t)})}
+function percorso(i){posto=i;localStorage.setItem('tangram-liv',i);pagina=i>=PAGINE[0].length?1:0;livello(CAMMINO[i])}
+function avanti(){if(posto+1<CAMMINO.length)percorso(posto+1);else{localStorage.setItem('tangram-liv',CAMMINO.length);congedo()}}
+function finito(){localStorage.removeItem('tangram-liv');localStorage.setItem('tangram-finita','1')}
+function apri(m){clear();mode=m;$('salta').hidden=true;$('tools').hidden=false}
+
+/* ---------- proporzioni vere: in basso i pezzi sono a scala 1, le caselle in alto usano la stessa misura a schermo ---------- */
+const RAGGI=[1.49,1.49,1.06,.75,.75,.71,1.12],FILA=[0,1,2,6,5,3,4];
+function posti(){const vh=innerHeight/100,a=(px,py)=>{hit({clientX:px,clientY:py});return ray.ray.intersectPlane(plane,new THREE.Vector3())};
+ const z=Math.min(5.1,a(innerWidth/2,innerHeight-vh).z-1.5),xl=a(vh,screen(0,z)[1]).x,
+  xr=a(innerWidth-(innerWidth/innerHeight<1.75?27:53)*vh,innerHeight-vh).x,tot=RAGGI.reduce((s,r)=>s+2*r,0),gap=Math.min(.3,(xr-xl-tot)/6),largo=tot+6*gap;
+ let x=Math.max(xl,Math.min(-.5-largo/2,xr-largo));const out=[];
+ for(const i of FILA){out[i]=[x+RAGGI[i],z];x+=2*RAGGI[i]+gap}return out}
+const misure=v=>[0,1].map(n=>{const c=v.map(p=>p[n]),a=Math.min(...c),b=Math.max(...c);return [(a+b)/2,b-a]});
+function casella(j,v,color){const d=$('strip').children[j],u=screen(1,0)[0]-screen(0,0)[0],[[cx,w],[cy]]=misure(v);
+ const W=Math.max(w+.3,1.5),H=Math.max(...order.map(s=>misure(s.v)[1][1]))+.3;d.style.width=W*u+'px';d.style.height=H*u+'px';
+ d.innerHTML=`<svg viewBox="${cx-W/2} ${cy-H/2} ${W} ${H}"><polygon points="${v.join(' ')}" fill="${color}" stroke="${color}" stroke-width=".03" stroke-linejoin="round"/></svg>`}
+const disegnaCaselle=()=>order.forEach((s,j)=>casella(j,s.v,PIECES[s.i][1]));
+/* se la finestra cambia, si rimettono a posto i pezzi ancora in basso e le caselle */
+addEventListener('resize',()=>{if(mode!=='livello'||!kids.length)return;const p=posti();
+ kids.forEach((k,i)=>{const fermo=!k.done&&k.x===k.home[0]&&k.z===k.home[1];k.home=p[i];if(fermo){[k.x,k.z]=p[i];applyK(k)}});disegnaCaselle()});
+
+/* ---------- livello: guarda il modello, poi ricopia ---------- */
+const AX=4.6,MX=-4.6,CZ=0;
+const sposta=(v,x)=>v.map(p=>[p[0]+x,p[1]+CZ]);
+async function livello(name){apri('livello');segniCammino();const e=epoch;fig=name;busy=true;step=0;order=FIG[name].map(s=>({i:s.i,v:sposta(s.v,AX),mv:sposta(s.v,MX),ok:false}));
+ order.forEach(s=>flat(s.v,'#d5d7e2'));
+ makeKids(posti(),1);
+ order.forEach(s=>{const d=document.createElement('div');d.className='step';$('strip').appendChild(d)});disegnaCaselle();
+ const built=order.map(s=>{const c=centro(s.mv),m=solid(s.mv.map(p=>[p[0]-c[0],p[1]-c[1]]),PIECES[s.i][1]);m.position.set(c[0],14,c[1]);return [m,c]});
+ if(!guardaDetto){while(talking&&e===epoch)await wait(200);if(e!==epoch)return;await say('guarda1_c')}
+ for(const [j,[m,c]] of built.entries()){if(e!==epoch)return;$('strip').children[j].classList.add('now');await fly(m,c[0],c[1],{ms:700,lift:1,spin:3});$('strip').children[j].classList.remove('now')}
+ await wait(300);if(e!==epoch)return;await say('tocca_c');if(e!==epoch)return;
+ if(!tutorialFatto)await tutorial(e);if(e!==epoch)return;busy=false;mark()}
+const conta=()=>{step=order.filter(s=>s.ok).length;return step},prossimo=()=>order.find(s=>!s.ok)||order[0];
+function mark(){conta();if(step<7&&!busy)aiutoVisivo();else togliAiuto();const pr=order.findIndex(s=>!s.ok);[...$('strip').children].forEach((d,j)=>{d.classList.toggle('done',order[j].ok);d.classList.toggle('now',j===pr)})}
+const screen=(x,z)=>{const v=new THREE.Vector3(x,.4,z).project(cam);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
+function mano(x,z){const [a,b]=screen(x,z);$('hand').style.display='block';$('hand').style.left=a+'px';$('hand').style.top=b+'px'}
+async function tutorial(e){const s=order[0],k=kids[s.i],c=centro(s.v),m=solid(k.local,k.color);m.material.transparent=true;m.material.opacity=.75;
+ m.position.set(k.x,.5,k.z);m.rotation.y=-k.rot*Math.PI/4;mano(k.x,k.z);
+ const v=say('gira_c');for(let r=k.rot+1;r<=8;r++){await wait(330);if(e!==epoch)return;m.rotation.y=-r*Math.PI/4}m.rotation.y=0;await v;if(e!==epoch)return;
+ const v2=say('sposta_c');await tween(2000,q=>{const t=inOut(q),x=k.x+(c[0]-k.x)*t,z=k.z+(c[1]-k.z)*t;m.position.set(x,.5,z);mano(x,z)});await v2;if(e!==epoch)return;
+ root.remove(m);$('hand').style.display='none';
+ const f=$('flip');f.animate([{transform:'scale(1)'},{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:700,iterations:3});await say('ribalta_c');tutorialFatto=true}
+
+/* ---------- mouse ---------- */
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4);
+function hit(e){kids.forEach(k=>k.m.updateMatrixWorld(true));cam.updateMatrixWorld();ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam)}
+let drag=null;
+R.domElement.addEventListener('pointerdown',e=>{if(busy||e.button)return;hit(e);const o=ray.intersectObjects(kids.map(k=>k.m))[0];if(!o)return;const k=o.object.userData.k;if(k.out)return;clearTimeout(tGira);const eraPosato=k.done;/* un pezzo già a posto si sblocca solo se lo si trascina davvero: un clic sopra non cambia quale pezzo brilla */
+ const p=ray.ray.intersectPlane(plane,new THREE.Vector3());sel=k;const rs=k.done?1:1/(k.s||1);drag={k,dx:(k.x-p.x)*rs,dz:(k.z-p.z)*rs,x0:k.x,z0:k.z,eraPosato,sx:e.clientX,sy:e.clientY,moved:false};R.domElement.setPointerCapture(e.pointerId)});
+R.domElement.addEventListener('pointermove',e=>{if(!drag){hit(e);const o=!busy&&ray.intersectObjects(kids.map(k=>k.m))[0];R.domElement.style.cursor=o?'grab':'default';return}
+ const k=drag.k;if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>8)drag.moved=true;if(!drag.moved)return;if(drag.eraPosato&&k.done){k.done=false;const sl=order.find(s=>s.i===k.i);if(sl)sl.ok=false;togliAiuto();mark()}hit(e);const p=ray.ray.intersectPlane(plane,new THREE.Vector3());
+ k.x=p.x+drag.dx;k.z=p.z+drag.dz;k.y=.6;k.s=1;applyK(k);R.domElement.style.cursor='grabbing'});
+R.domElement.addEventListener('pointerup',()=>{if(!drag)return;const {k,moved,eraPosato}=drag;drag=null;k.y=0;
+ if(!moved){if(!eraPosato)ruota(k);return}
+ drop(k)});
+function ruota(k){k.rot=(k.rot+1)%8;const a=k.m.rotation.y;tween(180,q=>{k.m.rotation.y=a-q*Math.PI/4;k.m.position.y=(k.done?0:k.y||0)+Math.sin(q*Math.PI)*.2;if(q===1)applyK(k)});if(vicino(k)&&!tryFit(k))attendiGira()}
+/* il pezzo vale solo nel SUO posto: ogni angolo deve cadere su un angolo diverso della sagoma (posizione, giro e lato giusti) */
+const SNAP=.6,VICINO=.95;/* scatta solo se il centro è a meno di SNAP dal centro del posto; fino a VICINO resta dov'è; oltre è posto sbagliato */
+const mediaV=v=>v.reduce((m,p)=>[m[0]+p[0]/v.length,m[1]+p[1]/v.length],[0,0]);
+const uguali=(a,b)=>{if(a.length!==b.length)return false;const ma=mediaV(a),mb=mediaV(b);if(Math.hypot(ma[0]-mb[0],ma[1]-mb[1])>SNAP)return false;
+ const usati=new Set();return a.every(v=>{const j=b.findIndex((w,n)=>!usati.has(n)&&Math.hypot(v[0]-ma[0]-(w[0]-mb[0]),v[1]-ma[1]-(w[1]-mb[1]))<.07);if(j<0)return false;usati.add(j);return true})};
+const torna=k=>{[k.x,k.z]=k.home;k.s=k.small;applyK(k)};
+let errori=0;
+/* pezzo sbagliato: scossa breve di "no", poi torna da solo al suo posto nel vassoio; la voce aiuta una volta per errore */
+async function respingi(k,voce){const e=epoch;clearTimeout(tGira);k.out=true;k.s=1;errori++;aiutoVisivo();
+ say(voce||(errori>=2?'guida2_c':'guida1_c'));
+ const x0=k.x,z0=k.z;await tween(340,q=>{k.x=x0+Math.sin(q*Math.PI*6)*.22*(1-q);applyK(k);k.m.position.y=.2});if(e!==epoch)return;
+ const [hx,hz]=k.home;await tween(480,q=>{const u=inOut(q);k.x=x0+(hx-x0)*u;k.z=z0+(hz-z0)*u;applyK(k);k.m.position.y=Math.sin(q*Math.PI)*.5});if(e!==epoch)return;
+ k.s=k.small;[k.x,k.z]=k.home;k.out=false;applyK(k);mark()}
+/* il pezzo giusto scatta solo se posizione (ampia), giro e lato sono giusti: lo sistema il bambino */
+let tGira=0;
+function attendiGira(){clearTimeout(tGira);const e=epoch;tGira=setTimeout(()=>{if(e!==epoch||busy||talking||drag)return;const pk=kids[prossimo().i];if(!pk)return;if(daRibaltare(pk)&&sulPosto(pk))return;if(!vicino(pk))return;aiutoVisivo();say('gira_c')},7000)}
+/* solo il parallelogramma ha un rovescio: va ribaltato se con nessun giro combacia con la sagoma */
+function daRibaltare(k){const s=order.find(q=>q.i===k.i);if(!s||k.kind!=='parallelo'||k.done)return false;const m=mediaV(s.v),sag=s.v.map(p=>[p[0]-m[0],p[1]-m[1]]);
+ return ![0,1,2,3,4,5,6,7].some(rot=>uguali(worldV({...k,x:0,z:0,s:1,rot}),sag))}
+const LARGO=1.5;/* specchiato il bambino non riesce a centrarlo bene: tolleranza più larga */
+const sulPosto=k=>{const c=centro(order.find(q=>q.i===k.i).v);return Math.hypot(k.x-c[0],k.z-c[1])<LARGO};
+let tMano=0;
+function chiediRibalta(){lampeggiaRibalta();say('devi_ribaltare_c')}
+function lampeggiaRibalta(){const f=$('flip');f.animate([{transform:'scale(1)',boxShadow:'0 0 0 0 #ffd84a'},{transform:'scale(1.3)',boxShadow:'0 0 0 2vh #ffd84a'},{transform:'scale(1)',boxShadow:'0 0 0 0 #ffd84a'}],{duration:800,iterations:6});
+ const r=f.getBoundingClientRect(),h=$('hand');h.style.display='block';h.style.left=r.left+r.width/2+'px';h.style.top=r.top+r.height/2+'px';clearTimeout(tMano);tMano=setTimeout(()=>h.style.display='none',4800)}
+function vicino(k){const s=order.find(q=>q.i===k.i);if(!s||s!==prossimo()||k.done)return false;const c=centro(s.v),d=Math.hypot(k.x-c[0],k.z-c[1]);if(d>=VICINO)return false;if(k.kind==='parallelo'&&d<.75)return true;/* deve essere più vicino al proprio posto che a quello di qualunque altro pezzo (anche congruente) */return order.every(q=>{if(q===s)return true;const e=centro(q.v);return Math.hypot(k.x-e[0],k.z-e[1])>d})}
+function tryFit(k,muto){const slot=order.find(s=>s.i===k.i);if(!slot||slot!==prossimo()||k.done)return false;
+ if(!uguali(worldV({...k,s:1}),slot.v))return false;
+ const c=centro(slot.v);k.x=c[0];k.z=c[1];k.done=true;k.s=1;k.y=0;slot.ok=true;errori=0;clearTimeout(tGira);applyK(k);togliAiuto();
+ if(!muto)tween(450,q=>{k.m.position.y=Math.sin(q*Math.PI)*.9});jumpAt=performance.now();mark();
+ if(step===7)vinci();else if(!muto)say(['bravo1_c','bravo2_c','bravo3_d'][step%3]);return true}
+/* un pezzo diverso da quello che brilla torna nel vassoio; quello giusto resta dove lo lasci (anche girato male) e si può riprendere e girare */
+function drop(k,muto){const slot=order.find(s=>s.i===k.i),pr=prossimo(),
+  perche=m=>console.log('[tangram] '+m,{pezzo:k.i,brilla:pr.i,x:+k.x.toFixed(2),z:+k.z.toFixed(2),rot:k.rot,flip:k.flip});
+ if(!slot||slot!==pr){if(Math.hypot(k.x-AX,k.z-CZ)>=4.6){k.s=k.small;applyK(k);return}perche('pezzo respinto: non è il pezzo che brilla');if(!muto)respingi(k);else{k.s=k.small;applyK(k)}return}
+ if(Math.hypot(k.x-AX,k.z-CZ)>=4.6){k.s=k.small;applyK(k);return}
+ /* parallelogramma da ribaltare: sul suo posto resta lì in silenzio; di ribaltarlo lo dice solo il tasto aiuto */
+ if(daRibaltare(k)){if(sulPosto(k)){perche('parallelogramma da ribaltare');k.s=1;k.y=.3;applyK(k);sel=k;return}}
+ if(!vicino(k)){perche('pezzo giusto nel posto sbagliato (oltre '+VICINO+' dal suo centro)');if(muto){k.s=k.small;applyK(k)}else respingi(k,'postosbagliato_c');return}
+ k.s=1;k.y=.3;applyK(k);
+ if(!tryFit(k,muto)){perche('pezzo giusto vicino ma non ancora a posto (giro/lato/posizione): lo sistema il bambino');attendiGira()}}
+async function vinci(){busy=true;const e=epoch;say('vinto_d');
+ fatte.add(fig);segniCammino();
+ await tween(1500,q=>kids.forEach((k,i)=>k.m.position.y=Math.abs(Math.sin(q*Math.PI*3+i*.3))*.7*(1-q)));
+ await wait(3500);if(e===epoch)avanti()}
+/* ---------- aiuto e bottoni ---------- */
+function togliAiuto(){if(hintM){root.remove(hintM);hintM=null}kids.forEach(k=>k.m.material.emissiveIntensity=.08)}
+function aiutoVisivo(){togliAiuto();const s=prossimo();hintM=flat(s.v,PIECES[s.i][1],.7,.05);hintT=performance.now()}
+$('help').onclick=()=>{if(busy)return;aiutoVisivo();const k=kids[prossimo().i];if(daRibaltare(k)){sel=k;chiediRibalta()}else say('guida2_c')};
+$('flip').onclick=()=>{if(busy||!sel||sel.done)return;const k=sel,sg=k.flip?-1:1;k.flip=!k.flip;if(k.kind==='parallelo'){$('hand').style.display='none';$('flip').getAnimations().forEach(a=>a.cancel());if(voce&&voce.src.includes('devi_ribaltare')){voce.pause();finish()}}tween(300,q=>{k.m.position.y=(k.done?0:k.y||0)+Math.sin(q*Math.PI)*1.2;k.m.scale.x=k.s*sg*Math.cos(q*Math.PI);if(q===1)applyK(k)});if(vicino(k)&&!tryFit(k))attendiGira()};
+$('again').onclick=()=>livello(fig);
+$('music').onclick=()=>{muto=!muto;if(voce)voce.muted=muto;$('off').style.display=muto?'inline':'none'};
+/* ?figura=N: per l'adulta che prova il gioco, dopo il tasto verde va dritto alla figura N (senza presentazione, leggenda e tutorial) */
+const SALTO=(()=>{const n=+new URLSearchParams(location.search).get('figura');return n>=1&&n<=CAMMINO.length?n-1:-1})();
+/* ?finale=1: dopo il tasto verde va dritto al saluto finale del saggio */
+const FINALE=new URLSearchParams(location.search).has('finale');
+$('start').querySelector('button').onclick=()=>{$('start').hidden=true;musica();const salvato=+localStorage.getItem('tangram-liv')||0;if(salvato>0&&SALTO<0&&!FINALE){attesa=false;$('titolo').hidden=true;if(salvato>=CAMMINO.length){congedo();return}tutorialFatto=true;guardaDetto=true;CAMMINO.slice(0,salvato).forEach(k=>fatte.add(k));percorso(salvato);return}if(FINALE&&mode==='intro'){attesa=false;$('titolo').hidden=true;congedo();return}if(SALTO>=0){attesa=false;$('titolo').hidden=true;if(SALTO>0){tutorialFatto=true;guardaDetto=true;CAMMINO.slice(0,SALTO).forEach(k=>fatte.add(k))}percorso(SALTO);return}const e=epoch;setTimeout(()=>{if(e===epoch){attesa=false;storia()}},2600)};
+/* salta supera una scena per volta: leggenda -> Einstein -> scelta */
+$('salta').onclick=()=>scena==='leggenda'?scienziato():scena==='einstein'?percorso(0):(finito(),copertina());
+
+/* consegna del badge: i sette pezzi volano attorno al disegno; un tocco porta al video di Einstein */
+window.PREMIAZIONE=(b,base)=>{if($('premio'))return true;const d=document.createElement('div');d.id='premio';d.setAttribute('role','dialog');
+ d.innerHTML=PIECES.map(([,c,v],i)=>`<i style="--a:${i*360/7}deg;--t:${i*.09}s">${icon([v],[c])}</i>`).join('')+'<button type="button" aria-label="Avanti"><span>Hai vinto il badge:</span><b></b>'+b[2]+'<em></em></button>';
+ d.querySelector('b').textContent=b[1];
+ d.querySelector('em').innerHTML='<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M7 4l14 8-14 8z"/></svg>';
+ ['pointerdown','pointerup','click'].forEach(n=>d.addEventListener(n,x=>x.stopPropagation()));
+ document.body.appendChild(d);
+ const voceBadge=new Audio(base+'voci/badge-tangram.mp3');voceBadge.muted=muto;voceBadge.play().catch(()=>{});
+ d.querySelector('button').onclick=()=>{voceBadge.pause();d.remove();window.EJ&&window.EJ.consegnaOra&&window.EJ.consegnaOra()};
+ return true};
+
+/* copertina: il giardino con il monaco, prima di ogni grafica di gioco */
+copertina();
+if(SALTO>=0||FINALE)$('titolo').hidden=true;
+
+function frame(){const now=performance.now();
+ for(const t of [...tweens]){const k=Math.min(1,(now-t.t0)/t.ms);t.f(k);if(k===1){tweens.delete(t);t.res()}}
+ if(hintM){const p=.5+.5*Math.sin(now/160);hintM.material.opacity=.3+.6*p;const need=prossimo();kids.forEach(k=>k.m.material.emissiveIntensity=(!k.done&&k.i===need.i)?.1+.5*p:.08);}
+ if(mode==='storia'||mode==='intro'){leggenda.update(now);R.render(leggenda.scene,leggenda.cam)}else{vivi(now);R.render(scene,cam)}}
+(function loop(){frame();requestAnimationFrame(loop)})();
+window.dbg={FIG,PIECES,leggenda,storia,scienziato,fatte,livello,percorso,avanti,screen,drop,frame,congedo,worldV,get kids(){return kids},get order(){return order},get step(){return step},pick(x,y){hit({clientX:x,clientY:y});return ray.intersectObjects(kids.map(k=>k.m)).map(o=>kids.indexOf(o.object.userData.k))},get busy(){return busy},fatto(){tutorialFatto=true}};
+</script>
+</body>
+</html>
